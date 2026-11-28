@@ -373,6 +373,15 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      */
     private final ConcurrentMap<Competitor, CourseChangeBasedTrackApproximation> maneuverApproximators;
 
+    /**
+     * Approximation requests hold a shared lock for the suspension check, construction and query. Construction
+     * registers a track listener before publishing the approximator, so the lock must span the entire operation.
+     * Suspension, resumption and loading-status transitions hold the exclusive lock to retire all instances safely.
+     * Different competitors can therefore compute concurrently; each approximator still protects its own state.
+     * Fair acquisition prevents a stream of queries from starving a pending suspension. Recreated after deserialization.
+     */
+    private transient NamedReentrantReadWriteLock maneuverApproximatorsLock = createManeuverApproximatorsLock();
+
     private transient ConcurrentMap<TimePoint, Future<Wind>> directionFromStartToNextMarkCache;
 
     protected transient MarkPassingCalculator markPassingCalculator;
@@ -405,8 +414,8 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     /**
      * Number of outstanding suspension acquisitions in this process. Entering {@link TrackedRaceStatusEnum#LOADING}
      * contributes one; each explicit bulk-import scope contributes another. Only the first acquisition suspends
-     * the caches, and only the last release resumes them. Guarded by {@link #maneuverApproximators}, together with
-     * approximation creation and retirement.
+     * the caches, and only the last release resumes them. Guarded by the write side of
+     * {@link #maneuverApproximatorsLock}, excluding concurrent approximation creation and use.
      * <p>
      * This count must remain transient: explicit import scopes and their releases are not replicated. A replica
      * inheriting a count greater than one could otherwise wait forever for releases that occur only on the primary.
@@ -833,6 +842,7 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      */
     private void readObject(ObjectInputStream ois) throws ClassNotFoundException, IOException {
         ois.defaultReadObject();
+        maneuverApproximatorsLock = createManeuverApproximatorsLock();
         // Reconstruct one provisional acquisition, not the primary's nesting depth; source-local import releases
         // will never arrive here. This also supports older streams containing only the cachesSuspended flag.
         // Reconciliation with status is deferred to initializeAfterDeserialization(), where caches such as
@@ -936,6 +946,10 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
 
     private ManeuverCacheDelegate createManeuverCache(ManeuverRaceFingerprintRegistry maneuverRaceFingerprintRegistry) {
         return new ManeuverCacheDelegate(this, maneuverRaceFingerprintRegistry);
+    }
+
+    private NamedReentrantReadWriteLock createManeuverApproximatorsLock() {
+        return new NamedReentrantReadWriteLock("Maneuver approximators for " + getRace().getName(), /* fair */ true);
     }
 
     /**
@@ -2943,11 +2957,14 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     @Override
     public Iterable<GPSFixMoving> approximate(final Competitor competitor, final TimePoint from, final TimePoint to) {
         final Iterable<GPSFixMoving> result;
-        synchronized (maneuverApproximators) {
+        LockUtil.lockForRead(maneuverApproximatorsLock);
+        try {
             // UI requests can bypass the maneuver cache; defer these too while tracks are being loaded.
             result = cachesSuspended ? Collections.emptyList() : maneuverApproximators.computeIfAbsent(competitor,
                     c -> new CourseChangeBasedTrackApproximation(getTrack(c), race.getBoatOfCompetitor(c).getBoatClass(),
                             /* logFixes */ false)).approximate(from, to);
+        } finally {
+            LockUtil.unlockAfterRead(maneuverApproximatorsLock);
         }
         return result;
     }
@@ -3173,7 +3190,8 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
 
     protected void setStatus(final TrackedRaceStatus newStatus) {
         assert newStatus != null;
-        synchronized (maneuverApproximators) {
+        LockUtil.lockForWrite(maneuverApproximatorsLock);
+        try {
             final TrackedRaceStatusEnum oldStatus;
             synchronized (getStatusNotifier()) {
                 oldStatus = getStatus().getStatus();
@@ -3188,11 +3206,14 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
             } else if (oldStatus == TrackedRaceStatusEnum.LOADING && newStatus.getStatus() != TrackedRaceStatusEnum.LOADING && newStatus.getStatus() != TrackedRaceStatusEnum.REMOVED) {
                 resumeAllCachesNotUpdatingWhileLoading(); // asynchronous receivers may still have queued fixes
             }
+        } finally {
+            LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
         }
     }
 
     public void suspendAllCachesNotUpdatingWhileLoading() {
-        synchronized (maneuverApproximators) {
+        LockUtil.lockForWrite(maneuverApproximatorsLock);
+        try {
             if (cacheSuspensionCount++ == 0) {
                 cachesSuspended = true;
                 maneuverCache.suspend();
@@ -3211,6 +3232,8 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
                 }
                 crossTrackErrorCache.suspend();
             }
+        } finally {
+            LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
         }
     }
     
@@ -3245,7 +3268,8 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     }
 
     public void resumeAllCachesNotUpdatingWhileLoading() {
-        synchronized (maneuverApproximators) {
+        LockUtil.lockForWrite(maneuverApproximatorsLock);
+        try {
             if (cacheSuspensionCount == 0) {
                 throw new IllegalStateException("Unbalanced cache resumption for " + getRaceIdentifier());
             }
@@ -3268,6 +3292,8 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
                     triggerManeuverCacheRecalculationForAllCompetitors();
                 }
             }
+        } finally {
+            LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
         }
     }
 
