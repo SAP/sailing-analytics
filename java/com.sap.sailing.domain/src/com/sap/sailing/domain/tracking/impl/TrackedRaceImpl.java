@@ -396,11 +396,29 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     private transient Object cacheInvalidationTimerLock;
 
     /**
-     * handled by {@link #suspendAllCachesNotUpdatingWhileLoading()} and {@link #resumeAllCachesNotUpdatingWhileLoading()}.
+     * Effective local cache state, maintained by {@link #suspendAllCachesNotUpdatingWhileLoading()} and
+     * {@link #resumeAllCachesNotUpdatingWhileLoading()}. This flag is serialized, unlike the process-local
+     * {@link #cacheSuspensionCount}; deserialization must reconcile it with the replicated race status.
      */
     private volatile boolean cachesSuspended;
 
-    /** Guarded by maneuverApproximators, together with approximation creation and retirement. */
+    /**
+     * Number of outstanding suspension acquisitions in this process. Entering {@link TrackedRaceStatusEnum#LOADING}
+     * contributes one; each explicit bulk-import scope contributes another. Only the first acquisition suspends
+     * the caches, and only the last release resumes them. Guarded by {@link #maneuverApproximators}, together with
+     * approximation creation and retirement.
+     * <p>
+     * This count must remain transient: explicit import scopes and their releases are not replicated. A replica
+     * inheriting a count greater than one could otherwise wait forever for releases that occur only on the primary.
+     * {@link #readObject(ObjectInputStream)} reconstructs at most one provisional acquisition from
+     * {@link #cachesSuspended}. After initialization, a loading race retains it until a replicated status transition
+     * out of loading releases it; an active, non-loading race releases it during
+     * {@link #initializeAfterDeserialization()}. Removed races retain their suspension.
+     * <p>
+     * For example, LOADING plus one MDI scope gives the primary a count of two, but the replica reconstructs one.
+     * Leaving LOADING releases the replica's acquisition even if the primary's MDI scope is still open. Counts and
+     * effective cache states therefore need not agree between primary and replica while local import scopes exist.
+     */
     private transient int cacheSuspensionCount;
 
     /**
@@ -815,8 +833,11 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      */
     private void readObject(ObjectInputStream ois) throws ClassNotFoundException, IOException {
         ois.defaultReadObject();
-        // Import scopes belong to the sending process. Restore at most the serialized loading suspension;
-        // this also handles older streams which only contain the cachesSuspended flag.
+        // Reconstruct one provisional acquisition, not the primary's nesting depth; source-local import releases
+        // will never arrive here. This also supports older streams containing only the cachesSuspended flag.
+        // Reconciliation with status is deferred to initializeAfterDeserialization(), where caches such as
+        // crossTrackErrorCache are initialized and can safely be resumed. Reconstruction assumes that the
+        // serialized status and cachesSuspended flag form a coherent snapshot.
         cacheSuspensionCount = cachesSuspended ? 1 : 0;
         distancesFromStarboardSideOfStartLineProjectedOntoLineCache = new ConcurrentHashMap<>();
         distancesFromStarboardSideOfStartLineProjectedOntoLineCacheLastAccessTimes = new ConcurrentHashMap<>();
@@ -860,6 +881,9 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
         } catch (PatchFailedException e) {
             throw new RuntimeException(e);
         } // a bit unclean: this also tries to work on the DynamicTrackedRaceImpl which isn't fully initialized yet; see also bug6039
+        // An active race that is not LOADING must not retain a primary-local import acquisition. Release the
+        // provisional acquisition from readObject() here. A LOADING race instead waits for setStatus() to receive
+        // the replicated transition out of loading; REMOVED preserves the existing no-resumption policy.
         if (cachesSuspended && getStatus().getStatus() != TrackedRaceStatusEnum.LOADING
                 && getStatus().getStatus() != TrackedRaceStatusEnum.REMOVED) {
             resumeAllCachesNotUpdatingWhileLoading();
@@ -3156,6 +3180,9 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
                 this.status = newStatus;
                 getStatusNotifier().notifyAll();
             }
+            // Status transitions own exactly one acquisition, regardless of loading-progress updates or local
+            // import nesting. Replication applies UpdateTrackedRaceStatus through this same path; on a freshly
+            // deserialized LOADING race, leaving loading releases the acquisition reconstructed by readObject().
             if (newStatus.getStatus() == TrackedRaceStatusEnum.LOADING && oldStatus != TrackedRaceStatusEnum.LOADING) {
                 suspendAllCachesNotUpdatingWhileLoading();
             } else if (oldStatus == TrackedRaceStatusEnum.LOADING && newStatus.getStatus() != TrackedRaceStatusEnum.LOADING && newStatus.getStatus() != TrackedRaceStatusEnum.REMOVED) {

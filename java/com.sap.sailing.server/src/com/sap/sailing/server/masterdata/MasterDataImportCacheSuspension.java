@@ -13,7 +13,12 @@ import com.sap.sailing.domain.masterdataimport.TopLevelMasterData;
 import com.sap.sailing.domain.tracking.DynamicTrackedRace;
 import com.sap.sailing.server.interfaces.RacingEventService;
 
-/** Keeps already-loaded destination races in bulk-loading mode while their imported fixes arrive. */
+/**
+ * Keeps already-loaded destination races in bulk-loading mode while their imported fixes arrive. Each race acquires
+ * one process-local suspension for this scope, in addition to any suspension owned by ordinary race loading or another
+ * import. {@link #close()} releases only this scope's acquisition. These acquisitions and releases are not replicated;
+ * a replica reconstructs its loading suspension from the serialized race and subsequent replicated status transitions.
+ */
 final class MasterDataImportCacheSuspension implements AutoCloseable {
     private final Set<DynamicTrackedRace> suspendedRaces = new HashSet<>();
 
