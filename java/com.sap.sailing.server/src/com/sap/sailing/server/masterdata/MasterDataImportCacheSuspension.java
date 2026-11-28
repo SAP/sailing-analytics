@@ -14,12 +14,23 @@ import com.sap.sailing.domain.tracking.DynamicTrackedRace;
 import com.sap.sailing.server.interfaces.RacingEventService;
 
 /**
- * Keeps already-loaded destination races in bulk-loading mode while their imported fixes arrive. Each race acquires
- * one process-local suspension for this scope, in addition to any suspension owned by ordinary race loading or another
- * import. {@link #close()} releases only this scope's acquisition. These acquisitions and releases are not replicated;
+ * Suspends caches of already-loaded destination races referenced by {@link TopLevelMasterData#getLeaderboardGroups()}
+ * while {@link MasterDataImporter#importFromStream(java.io.InputStream, java.util.UUID, boolean)} stores streamed fixes.
+ * This primarily protects repeated imports: storing fixes synchronously notifies those races' sensor-store listeners,
+ * so their existing directional track-fix approximators must be detached before the bulk updates arrive.
+ * <p>
+ * The scope is acquired before {@link com.sap.sailing.server.operationaltransformation.ImportMasterDataOperation}
+ * creates or starts the imported races. If none of the referenced races is already loaded, this scope is empty.
+ * Newly created races instead use ordinary {@link com.sap.sailing.domain.common.TrackedRaceStatusEnum#LOADING}
+ * cache suspension while subsequently loading the imported fixes from storage; they do not require this scope.
+ * <p>
+ * Each existing target race acquires one process-local suspension through
+ * {@link DynamicTrackedRace#suspendAllCachesNotUpdatingWhileLoading()}, in addition to any suspension owned by ordinary
+ * race loading or another import. {@link #close()} releases only this scope's acquisition through
+ * {@link DynamicTrackedRace#resumeAllCachesNotUpdatingWhileLoading()}. These acquisitions and releases are not replicated;
  * a replica reconstructs its loading suspension from the serialized race and subsequent replicated status transitions.
  */
-final class MasterDataImportCacheSuspension implements AutoCloseable {
+class MasterDataImportCacheSuspension implements AutoCloseable {
     private final Set<DynamicTrackedRace> suspendedRaces = new HashSet<>();
 
     MasterDataImportCacheSuspension(final TopLevelMasterData masterData, final RacingEventService service) {

@@ -178,6 +178,11 @@ public class MasterDataImporter {
         // completion, rather than prematurely when the object-graph operation returns (see bug6227 and bug6322).
         final ClassLoader oldContextClassLoaderForStreamedData = Thread.currentThread().getContextClassLoader();
         Thread.currentThread().setContextClassLoader(racingEventService.getDeserializationClassLoader());
+        // On repeated imports, races referenced by the imported leaderboards may already be loaded. Suspend those
+        // existing races before storing fixes invokes their sensor-store listeners; otherwise their track-fix
+        // approximators process the bulk updates synchronously. Races first created by applyMasterDataImportOperation()
+        // below do not exist at this point and need no suspension here: their ordinary LOADING-status cache suspension
+        // protects them while they subsequently load the imported fixes from storage.
         try (final MasterDataImportCacheSuspension suspension = new MasterDataImportCacheSuspension(topLevelMasterData,
                 racingEventService)) {
             racingEventService.createOrUpdateDataImportProgressWithReplication(importOperationId, PROGRESS_TRANSFER_COMPLETED,

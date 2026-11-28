@@ -367,18 +367,36 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     private final SerializableManeuverCache maneuverCache;
     
     /**
-     * The values of this map are used by the {@link #approximate(Competitor, TimePoint, TimePoint)} method and
-     * maintain state to accelerate the {@link #approximate(Competitor, TimePoint, TimePoint)} method, also in
-     * live scenarios when the contents of the competitors' {@link #tracks} changes dynamically.
+     * Per-competitor {@link CourseChangeBasedTrackApproximation} instances used by
+     * {@link #approximate(Competitor, TimePoint, TimePoint)} to approximate each competitor track's fixes with respect
+     * to their directional changes. They select fixes representing sufficiently large and rapid changes of course
+     * as maneuver candidates, an early stage of {@link ManeuverDetector#detectManeuvers() maneuver detection}.
+     * Each instance retains its analysis state and observes the competitor's {@link #tracks track} for new fixes,
+     * allowing the maneuver candidates to be updated incrementally during live tracking.
      */
     private final ConcurrentMap<Competitor, CourseChangeBasedTrackApproximation> maneuverApproximators;
 
     /**
-     * Approximation requests hold a shared lock for the suspension check, construction and query. Construction
-     * registers a track listener before publishing the approximator, so the lock must span the entire operation.
-     * Suspension, resumption and loading-status transitions hold the exclusive lock to retire all instances safely.
-     * Different competitors can therefore compute concurrently; each approximator still protects its own state.
-     * Fair acquisition prevents a stream of queries from starving a pending suspension. Recreated after deserialization.
+     * Coordinates access to the per-competitor {@link #maneuverApproximators track-fix approximations}, which identify
+     * directional changes as an early stage of maneuver detection.
+     * <p>
+     * {@link #approximate(Competitor, TimePoint, TimePoint)} holds the shared read lock from checking
+     * {@link #cachesSuspended}, through finding or creating a {@link CourseChangeBasedTrackApproximation}, to calling
+     * {@link CourseChangeBasedTrackApproximation#approximate(TimePoint, TimePoint)} for the requested time interval.
+     * Constructing that instance registers a track listener before publishing it in {@link #maneuverApproximators};
+     * holding the lock throughout prevents {@link #suspendAllCachesNotUpdatingWhileLoading()} from missing a listener
+     * whose instance is still being constructed.
+     * <p>
+     * {@link #suspendAllCachesNotUpdatingWhileLoading()}, {@link #resumeAllCachesNotUpdatingWhileLoading()} and
+     * {@link #setStatus(TrackedRaceStatus)} hold the exclusive write lock. Suspension therefore waits for ongoing
+     * calls to {@link #approximate(Competitor, TimePoint, TimePoint)} before invoking
+     * {@link CourseChangeBasedTrackApproximation#detachFromTrack()} and clearing {@link #maneuverApproximators}.
+     * The shared read lock lets different competitors' track fixes be analyzed concurrently; synchronization within
+     * {@link CourseChangeBasedTrackApproximation} protects the analysis state for each individual competitor.
+     * {@link java.util.concurrent.locks.ReentrantReadWriteLock#isFair() Fair} acquisition prevents repeated calls to
+     * {@link #approximate(Competitor, TimePoint, TimePoint)} from starving
+     * a pending {@link #suspendAllCachesNotUpdatingWhileLoading()} call. {@link #readObject(ObjectInputStream)}
+     * recreates this process-local lock after deserialization.
      */
     private transient NamedReentrantReadWriteLock maneuverApproximatorsLock = createManeuverApproximatorsLock();
 
