@@ -12,6 +12,8 @@ We want a zero-warning workspace. Always remove unused imports and check Eclipse
 
 Use "device mapping lookup" when referring to looking up device-to-competitor or device-to-mark mappings; "mapping lookup" alone is too unspecific. Preserve this distinction in code comments and documentation.
 
+For cache or snapshot freshness, use names such as "isUpToDate" and prose such as "up-to-date" rather than "current". In sailing, "current" is a domain term for water moving over ground; avoid confusing it with freshness in names and documentation.
+
 Write instructional, context-rich Javadoc for someone encountering the class for the first time. Explain its domain context, purpose, assumptions, and why non-obvious behavior is necessary, using readable prose and examples where helpful. Connect explanations to the relevant classes and methods with {@link ...} references. Avoid overly compact or abbreviated summaries that require prior knowledge of the implementation or discussion.
 
 ## Jenkins build workflow

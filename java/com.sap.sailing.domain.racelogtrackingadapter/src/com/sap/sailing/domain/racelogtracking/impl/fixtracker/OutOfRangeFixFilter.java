@@ -50,7 +50,7 @@ import com.sap.sse.common.TimePoint;
  * <li>The incoming timestamp lies strictly before the first or strictly after the last raw fix already in that track.
  * These bounds may extend beyond the race's tracking interval because earlier fixes have been retained. Keeping all
  * timestamps within these bounds on the ordinary processing path preserves the possibility of replacing a previously
- * accepted fix, including one outside the current tracking interval.</li>
+ * accepted fix, including one outside the race's tracking interval.</li>
  * </ul>
  * A missing or empty mark track, or one with only out-of-range fixes, therefore still needs the ordinary device mapping
  * lookup and the fallback selection in {@link FixLoaderAndTracker}. The same applies when the start of tracking is
@@ -59,8 +59,8 @@ import com.sap.sse.common.TimePoint;
  * the filter when live-delay reporting is requested, because that reporting needs the device mappings even for fixes
  * that will not be inserted.
  * <p>
- * The information needed from each mark track is cached in a {@link MarkTrackSummary}. Reusing a current summary avoids
- * acquiring the track's read lock for every irrelevant fix. The summary is checked against the current track object,
+ * The information needed from each mark track is cached in a {@link MarkTrackSummary}. Reusing an up-to-date summary
+ * avoids acquiring the track's read lock for every irrelevant fix. The summary is checked against the race's track object,
  * its {@link GPSFixTrack#getFixesAndValidityVersion() fixes-and-validity revision}, its
  * {@link GPSFixTrack#getMillisecondsOverWhichToAverageSpeed() speed-averaging interval}, and the race's tracking bounds.
  * This also detects changes made by writers other than the owning {@link FixLoaderAndTracker}; the cache does not rely
@@ -101,12 +101,12 @@ class OutOfRangeFixFilter {
                     result = false;
                 } else {
                     MarkTrackSummary summary = summaries.get(mark);
-                    if (summary == null || !summary.isCurrent(track, start, end)) {
+                    if (summary == null || !summary.isUpToDate(track, start, end)) {
                         summary = new MarkTrackSummary(track, start, end);
                         summaries.put(mark, summary);
                     }
                     // A concurrent write or validity-cache resumption conservatively takes the ordinary path.
-                    result = summary.isCurrent(track, start, end) && summary.canReject(timePoint);
+                    result = summary.isUpToDate(track, start, end) && summary.canReject(timePoint);
                 }
                 if (!result) {
                     break;
@@ -122,7 +122,7 @@ class OutOfRangeFixFilter {
      * the second keeps potential replacements of already accepted fixes on the ordinary processing path.
      * <p>
      * The constructor reads these values together under {@link GPSFixTrack#lockForRead() the track's read lock}.
-     * {@link #isCurrent(GPSFixTrack, TimePoint, TimePoint)} checks whether they can still be reused. A changed track
+     * {@link #isUpToDate(GPSFixTrack, TimePoint, TimePoint)} checks whether they can still be reused. A changed track
      * object, revision, speed-averaging interval or tracking boundary causes the caller to rebuild the summary; if a
      * further change is detected after construction, the caller conservatively leaves the fix to ordinary processing.
      */
@@ -136,6 +136,24 @@ class OutOfRangeFixFilter {
         private final TimePoint firstRawFix;
         private final TimePoint lastRawFix;
 
+        /**
+         * Takes a snapshot of the mark-track information needed to decide whether an out-of-range fix can be rejected.
+         * The track's {@link GPSFixTrack#lockForRead() read lock} is held while recording its revision, speed-averaging
+         * interval, usable in-range data and raw-fix bounds, so these values describe the same track state.
+         * <p>
+         * {@link GPSFixTrack#getFirstFixAtOrAfter(TimePoint)} determines whether the mark has usable data within the
+         * supplied tracking interval. The raw-fix bounds are recorded separately because even fixes outside that
+         * interval, or fixes excluded by validity checks, may already have been accepted and must remain eligible for
+         * ordinary replacement processing. Before using this snapshot, the caller checks
+         * {@link #isUpToDate(GPSFixTrack, TimePoint, TimePoint)} to detect changes since it was taken.
+         *
+         * @param track
+         *            the mark's track in the receiving race
+         * @param start
+         *            the inclusive start of the race's tracking interval; must not be {@code null}
+         * @param end
+         *            the inclusive end of the race's tracking interval, or {@code null} if tracking is open-ended
+         */
         private MarkTrackSummary(final GPSFixTrack<Mark, GPSFix> track, final TimePoint start, final TimePoint end) {
             this.track = track;
             this.start = start;
@@ -155,13 +173,56 @@ class OutOfRangeFixFilter {
             }
         }
 
-        private boolean isCurrent(final GPSFixTrack<Mark, GPSFix> currentTrack, final TimePoint currentStart,
-                final TimePoint currentEnd) {
-            return track == currentTrack && version == track.getFixesAndValidityVersion()
+        /**
+         * Checks whether this snapshot still describes the supplied track and tracking interval, without acquiring
+         * the track's read lock. This lets repeated checks of irrelevant fixes reuse the cached data instead of
+         * repeating the track queries performed by the constructor.
+         * <p>
+         * Track identity is compared first: replacing a track invalidates the snapshot even if the replacement has
+         * the same revision number. The {@link GPSFixTrack#getFixesAndValidityVersion() fixes-and-validity revision}
+         * detects accepted additions, replacements and validity-cache resets, including changes made outside the
+         * owning {@link FixLoaderAndTracker}. The speed-averaging interval is also compared because it affects fix
+         * validity. Finally, the supplied tracking bounds must match those used to determine {@link #hasInRangeFix}.
+         * <p>
+         * The caller uses a failed check to rebuild the snapshot. It checks again before using
+         * {@link #canReject(TimePoint)}, falling back to ordinary processing if another change is detected. A successful
+         * check does not prevent subsequent writes; this method checks freshness rather than locking the track for use.
+         *
+         * @param trackToCheck
+         *            the track obtained from the receiving race for this mark
+         * @param startOfTracking
+         *            the race's start of tracking as observed by the caller
+         * @param endOfTracking
+         *            the race's end of tracking as observed by the caller, or {@code null} if tracking is open-ended
+         * @return {@code true} if the track identity and all compared inputs still match this snapshot;
+         *         {@code false} if the cached information must not be used to reject the fix
+         */
+        private boolean isUpToDate(final GPSFixTrack<Mark, GPSFix> trackToCheck, final TimePoint startOfTracking,
+                final TimePoint endOfTracking) {
+            return track == trackToCheck && version == track.getFixesAndValidityVersion()
                     && speedAveragingMillis == track.getMillisecondsOverWhichToAverageSpeed()
-                    && Objects.equals(start, currentStart) && Objects.equals(end, currentEnd);
+                    && Objects.equals(start, startOfTracking) && Objects.equals(end, endOfTracking);
         }
 
+        /**
+         * Applies this mark's rejection conditions to a fix whose timestamp the enclosing filter has already found
+         * to be outside the race's tracking interval. The caller must also have checked
+         * {@link #isUpToDate(GPSFixTrack, TimePoint, TimePoint)} before relying on this snapshot.
+         * <p>
+         * A usable in-range fix means the mark does not need another out-of-range fix as a fallback position. The
+         * incoming timestamp must additionally lie strictly outside the retained raw-fix bounds. Timestamps at those
+         * bounds or between them are left to ordinary processing, where an already accepted fix may be replaced.
+         * Keeping that entire interval avoids caching every individual timestamp and conservatively allows the
+         * ordinary acceptance rules to decide about gaps between retained fixes as well.
+         * <p>
+         * This decision concerns only this mark. The enclosing filter may reject the fix for the race only if every
+         * mark potentially associated with its device allows rejection.
+         *
+         * @param timePoint
+         *            the incoming fix's timestamp, already known to be outside the race's tracking interval
+         * @return {@code true} if this mark needs neither a fallback nor replacement processing for the fix;
+         *         {@code false} if the fix must remain on the ordinary processing path
+         */
         private boolean canReject(final TimePoint timePoint) {
             return hasInRangeFix && firstRawFix != null && lastRawFix != null
                     && (timePoint.before(firstRawFix) || timePoint.after(lastRawFix));

@@ -67,7 +67,20 @@ public abstract class GPSFixTrackImpl<ItemType, FixType extends GPSFix> extends 
 
     private final TrackListenerCollection<ItemType, FixType, GPSTrackListener<ItemType, FixType>> listeners;
 
-    /** Written under the track write lock, read without locking by consumers of cached track summaries. */
+    /**
+     * Change counter that lets consumers detect when cached information derived from this track needs to be rebuilt.
+     * A consumer records the value returned by {@link #getFixesAndValidityVersion()} alongside its track summary;
+     * a different value on a later check means that the summary is no longer up-to-date. The counter advances whenever
+     * {@link #add(GPSFix, boolean)} accepts a new fix or replaces an existing one, and when
+     * {@link #resumeValidityAndMaxSpeedCaching()} resets fix-validity caches after loading. The latter matters even if
+     * no fix is added at resumption: recalculating validity may change which recorded fixes are usable, invalidating
+     * a summary that relied on the previously cached validity results.
+     * <p>
+     * Increments are performed under the track's {@link #lockForWrite() write lock}. A consumer building a summary
+     * holds the {@link #lockForRead() read lock} while reading both the track data and this counter, so they describe
+     * the same track state. The {@code volatile} declaration makes subsequent counter reads visible without acquiring
+     * that lock, allowing consumers to check for changes cheaply. Such a check does not prevent later track updates.
+     */
     private volatile long fixesAndValidityVersion;
 
     /**
