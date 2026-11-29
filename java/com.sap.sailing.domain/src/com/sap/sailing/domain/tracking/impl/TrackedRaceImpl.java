@@ -2978,9 +2978,20 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
         LockUtil.lockForRead(maneuverApproximatorsLock);
         try {
             // UI requests can bypass the maneuver cache; defer these too while tracks are being loaded.
-            result = cachesSuspended ? Collections.emptyList() : maneuverApproximators.computeIfAbsent(competitor,
-                    c -> new CourseChangeBasedTrackApproximation(getTrack(c), race.getBoatOfCompetitor(c).getBoatClass(),
-                            /* logFixes */ false)).approximate(from, to);
+            if (cachesSuspended) {
+                result = Collections.emptyList();
+            } else {
+                // Look up an existing approximator without taking a ConcurrentHashMap bucket monitor. In Java 8,
+                // computeIfAbsent locks even for an existing entry; newer JDKs can still lock for a non-head entry.
+                // A constructor scans the full track while holding that monitor, so calling computeIfAbsent directly
+                // could block this competitor's query behind another competitor whose key happens to share the bucket.
+                final CourseChangeBasedTrackApproximation existing = maneuverApproximators.get(competitor);
+                final CourseChangeBasedTrackApproximation approximation = existing != null ? existing
+                        : maneuverApproximators.computeIfAbsent(competitor,
+                                c -> new CourseChangeBasedTrackApproximation(getTrack(c),
+                                        race.getBoatOfCompetitor(c).getBoatClass(), /* logFixes */ false));
+                result = approximation.approximate(from, to);
+            }
         } finally {
             LockUtil.unlockAfterRead(maneuverApproximatorsLock);
         }

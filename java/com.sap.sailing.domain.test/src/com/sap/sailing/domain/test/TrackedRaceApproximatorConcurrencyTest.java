@@ -29,6 +29,8 @@ import org.mockito.ArgumentCaptor;
 
 import com.sap.sailing.domain.base.Competitor;
 import com.sap.sailing.domain.base.CompetitorWithBoat;
+import com.sap.sailing.domain.base.impl.CompetitorWithBoatImpl;
+import com.sap.sailing.domain.base.impl.DynamicBoat;
 import com.sap.sailing.domain.common.TrackedRaceStatusEnum;
 import com.sap.sailing.domain.common.tracking.GPSFixMoving;
 import com.sap.sailing.domain.common.tracking.impl.GPSFixMovingImpl;
@@ -44,29 +46,45 @@ import com.sap.sse.common.impl.DegreeBearingImpl;
 import com.sap.sse.common.impl.DegreePosition;
 import com.sap.sse.common.impl.KnotSpeedWithBearingImpl;
 
-/** Coordinates actual approximation entry points with latches rather than relying on expensive tracks or sleeps. */
+/**
+ * Exercises the lifecycle locking around {@link TrackedRaceImpl#approximate(Competitor, TimePoint, TimePoint)}.
+ * Latches pause one competitor's track-fix analysis inside a query or constructor, allowing the tests to check that
+ * another competitor can query its existing analysis state while suspension waits for the paused operation to finish.
+ * The competitors deliberately share a hash code so these checks also cover contention inside the approximator map,
+ * independently of JVM-specific identity hash codes and ConcurrentHashMap bucket-head optimizations.
+ */
 @Timeout(30)
 public class TrackedRaceApproximatorConcurrencyTest {
     private final TimePoint start = TimePoint.of(/* millis */ 1000000);
     private final TimePoint end = start.plus(/* milliseconds */ 600000);
-    private final CompetitorWithBoat first = TrackBasedTest.createCompetitorWithBoat("Blocked competitor");
-    private final CompetitorWithBoat second = TrackBasedTest.createCompetitorWithBoat("Independent competitor");
+    private final CompetitorWithBoat first = new SameHashCompetitor("Blocked competitor");
+    private final CompetitorWithBoat second = new SameHashCompetitor("Independent competitor");
+    private final CompetitorWithBoat bucketHead = new SameHashCompetitor("Hash bucket head");
     private final ExecutorService executor = Executors.newFixedThreadPool(/* nThreads */ 2);
     private DynamicTrackedRaceImpl race;
 
     @BeforeEach
-    public void setUp() {
+    public void setUp() throws Exception {
         race = TrackBasedTest.createTestTrackedRace("Regatta", "Race", "505",
-                TrackBasedTest.createCompetitorAndBoatsMap(first, second), start, /* useMarkPassingCalculator */ false);
+                TrackBasedTest.createCompetitorAndBoatsMap(first, second, bucketHead), start,
+                /* useMarkPassingCalculator */ false);
         for (int minute = 0; minute < 6; minute++) {
             addFix(first, minute);
             addFix(second, minute);
+            addFix(bucketHead, minute);
         }
         race.setStatus(new TrackedRaceStatusImpl(TrackedRaceStatusEnum.TRACKING, /* loadingProgress */ 1));
         // Drain background maneuver work before installing the controlled blocking points.
         race.getManeuvers(first, /* waitForLatest */ true);
         race.getManeuvers(second, /* waitForLatest */ true);
-        // Keep the second approximator warm to isolate lifecycle-lock contention from ConcurrentHashMap bin locks.
+        race.getManeuvers(bucketHead, /* waitForLatest */ true);
+        // All three competitors deliberately share a hash code. Put an unrelated entry first in their bucket so
+        // computeIfAbsent cannot use the bucket-head shortcut available on newer JDKs. On Java 8 even a hit at
+        // the bucket head takes the bucket monitor; warming the second approximator alone does not avoid that lock.
+        final Map<Competitor, CourseChangeBasedTrackApproximation> approximators = approximators();
+        approximators.values().forEach(CourseChangeBasedTrackApproximation::detachFromTrack);
+        approximators.clear();
+        race.approximate(bucketHead, start, end);
         race.approximate(second, start, end);
     }
 
@@ -215,6 +233,28 @@ public class TrackedRaceApproximatorConcurrencyTest {
                 start.plus(minute * 60000L),
                 new KnotSpeedWithBearingImpl(/* speedInKnots */ 1, new DegreeBearingImpl(/* bearingDeg */ 0)),
                 /* optionalTrueHeading */ null));
+    }
+
+    /**
+     * Distinct competitors with identical hash codes make contention on a
+     * {@link java.util.concurrent.ConcurrentHashMap} bucket reproducible. The inherited identity-based
+     * {@link Object#equals(Object)} keeps their tracks and approximators separate.
+     */
+    private static class SameHashCompetitor extends CompetitorWithBoatImpl {
+        private static final long serialVersionUID = -285301065518775231L;
+
+        SameHashCompetitor(final String name) {
+            this(TrackBasedTest.createCompetitorWithBoat(name));
+        }
+
+        private SameHashCompetitor(final CompetitorWithBoat competitor) {
+            super(competitor, (DynamicBoat) competitor.getBoat());
+        }
+
+        @Override
+        public int hashCode() {
+            return 0;
+        }
     }
 
     private static class BlockedOperation {
