@@ -133,11 +133,22 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
     private static final Logger logger = Logger.getLogger(FixLoaderAndTracker.class.getName());
     private static final ScheduledExecutorService executor = ThreadPoolUtil.INSTANCE.createForegroundTaskThreadPoolExecutor(
             FixLoaderAndTracker.class.getSimpleName());
-    // Keep potentially blocking cache resumption off the fix-loading pool. A separate fixed-size pool suffices:
-    // attachment and mapping callbacks enqueue work without waiting for publication, so they can unblock
-    // publishers even when all publication workers are occupied. There is at most one publisher per loader.
+
+    /**
+     * Keeps potentially blocking cache resumption off the {@link #executor fix-loading pool}. Using a separate
+     * fixed-size pool relies on attachment and mapping callbacks enqueueing work without waiting for publication:
+     * those callbacks can then complete the attachments needed to unblock publishers even when all publication
+     * workers are occupied. There is at most one publisher per loader; {@link #publishStatusUpdates()} serializes
+     * its callbacks.
+     */
     private static final ScheduledExecutorService statusExecutor = ThreadPoolUtil.INSTANCE
             .createForegroundTaskThreadPoolExecutor(FixLoaderAndTracker.class.getSimpleName() + " status");
+
+    /**
+     * Marks loader jobs and status publishers, including their synchronous callbacks, for wait assertions. Shared
+     * across loaders so that callbacks cannot wait for another loader using the same bounded executors either.
+     */
+    private static final ThreadLocal<Boolean> loaderExecutionInProgress = new ThreadLocal<>();
 
     private final DynamicTrackedRace trackedRace;
     private final SensorFixStore sensorFixStore;
@@ -827,8 +838,8 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
      * {@link DynamicTrackedRace#attachRaceLog(RaceLog) race-log attachment} or
      * {@link DynamicTrackedRace#attachRegattaLog(RegattaLog) regatta-log attachment} may still hold the race monitor.
      * During race-log attachment, the {@link RaceChangeListener#raceLogAttached(RaceLog)} notification needed by
-     * cache resumption may also still be pending. A job is submitted only after its {@code LOADING} publication
-     * completes, so it cannot ingest fixes before caches have been suspended.
+     * cache resumption may also still be pending. A job is submitted only after its
+     * {@link TrackedRaceStatusEnum#LOADING} publication completes, so it cannot ingest fixes before caches have been suspended.
      */
     private void enqueueStatusAndProgress(final TrackedRaceStatusEnum status, final double progress,
             final AbstractLoadingJob jobToSubmit) {
@@ -841,7 +852,7 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
         pendingStatusUpdates.addLast(new StatusUpdate(new TrackedRaceStatusImpl(status, progress), jobToSubmit));
         if (!statusPublisherRunning) {
             statusPublisherRunning = true;
-            statusExecutor.execute(this::publishStatusUpdates);
+            statusExecutor.execute(withLoaderExecutionContext(this::publishStatusUpdates));
         }
     }
 
@@ -865,7 +876,9 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
                 try {
                     trackedRace.onStatusChanged(this, update.status);
                     if (update.jobToSubmit != null) {
-                        executor.execute(update.jobToSubmit);
+                        // Nothing security-related happens in these jobs, and we may not have a Subject/session,
+                        // so there is no need to associate them with a Subject. Revisit this if that assumption changes.
+                        executor.execute(withLoaderExecutionContext(update.jobToSubmit));
                     }
                 } catch (final Throwable failure) {
                     // Never ingest a job whose LOADING callback failed, nor leave it permanently pending.
@@ -877,6 +890,21 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
                 }
             }
         } while (update != null);
+    }
+
+    /** Keeps the marker scoped to task execution, including nested tasks, and clears it before a worker is reused. */
+    private static Runnable withLoaderExecutionContext(final Runnable work) {
+        return () -> {
+            final boolean nestedExecution = Boolean.TRUE.equals(loaderExecutionInProgress.get());
+            loaderExecutionInProgress.set(Boolean.TRUE);
+            try {
+                work.run();
+            } finally {
+                if (!nestedExecution) {
+                    loaderExecutionInProgress.remove();
+                }
+            }
+        };
     }
 
     private class StatusUpdate {
@@ -891,6 +919,9 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
 
     @Override
     public void waitForPendingJobs() throws InterruptedException {
+        assert !Boolean.TRUE.equals(loaderExecutionInProgress.get())
+                : "Cannot wait for pending jobs from a fix-loading job, status publisher or their synchronous callbacks";
+        assert !Thread.holdsLock(trackedRace) : "Cannot wait for pending jobs while holding the tracked race monitor";
         synchronized (loadingJobs) {
             while (initializingMappings || !loadingJobs.isEmpty() || statusPublisherRunning) {
                 loadingJobs.wait();

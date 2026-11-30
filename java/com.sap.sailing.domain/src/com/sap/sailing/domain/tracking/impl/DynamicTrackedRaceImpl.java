@@ -84,6 +84,12 @@ DynamicTrackedRace, GPSTrackListener<Competitor, GPSFixMoving> {
 
     private static final Logger logger = Logger.getLogger(DynamicTrackedRaceImpl.class.getName());
 
+    /**
+     * Marks synchronous cache transitions and listener callbacks during status publication. Shared across races
+     * because waiting for another race from such a callback can also block a shared publication pool.
+     */
+    private static final ThreadLocal<Boolean> statusChangeInProgress = new ThreadLocal<>();
+
     private transient Set<RaceChangeListener> listeners;
 
     private boolean raceIsKnownToStartUpwind;
@@ -247,10 +253,18 @@ DynamicTrackedRace, GPSTrackListener<Competitor, GPSFixMoving> {
     }
 
     @Override
-    public void setStatus(TrackedRaceStatus newStatus) {
-        TrackedRaceStatus oldStatus = getStatus();
-        super.setStatus(newStatus);
-        notifyListeners(newStatus, oldStatus);
+    public void setStatus(final TrackedRaceStatus newStatus) {
+        final boolean nestedStatusChange = Boolean.TRUE.equals(statusChangeInProgress.get());
+        statusChangeInProgress.set(Boolean.TRUE);
+        try {
+            final TrackedRaceStatus oldStatus = getStatus();
+            super.setStatus(newStatus);
+            notifyListeners(newStatus, oldStatus);
+        } finally {
+            if (!nestedStatusChange) {
+                statusChangeInProgress.remove();
+            }
+        }
     }
     
     @Override
@@ -316,6 +330,11 @@ DynamicTrackedRace, GPSTrackListener<Competitor, GPSFixMoving> {
     
     @Override
     public void waitForLoadingToFinish() throws InterruptedException {
+        assert !Boolean.TRUE.equals(statusChangeInProgress.get())
+                : "Cannot wait for loading from synchronous status publication, cache transitions or statusChanged callbacks";
+        assert !Thread.holdsLock(this) : "Cannot wait for loading while holding the tracked race monitor";
+        assert !Thread.holdsLock(getStatusNotifier()) : "Cannot wait for loading while holding the race status monitor";
+        assert !Thread.holdsLock(loaderStatus) : "Cannot wait for loading while holding the loader-registration monitor";
         final List<TrackingDataLoader> loaders;
         synchronized (loaderStatus) {
             loaders = new ArrayList<>(loaderStatus.keySet());
