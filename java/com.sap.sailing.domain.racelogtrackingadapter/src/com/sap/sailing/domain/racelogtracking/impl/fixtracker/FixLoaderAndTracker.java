@@ -21,6 +21,7 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import com.sap.sailing.domain.abstractlog.race.RaceLog;
 import com.sap.sailing.domain.abstractlog.regatta.MappingEventVisitor;
 import com.sap.sailing.domain.abstractlog.regatta.RegattaLog;
 import com.sap.sailing.domain.abstractlog.regatta.RegattaLogEventVisitor;
@@ -822,9 +823,12 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
     }
 
     /**
-     * Called under loadingJobs. Publication is asynchronous even for the first caller: attachment callers may hold
-     * the race monitor or still owe a race-log notification needed by cache resumption. A job is submitted only after
-     * its LOADING publication completes, so it cannot ingest fixes before caches have been suspended.
+     * Called under {@link #loadingJobs}. Publication is asynchronous even for the first caller: calls made during
+     * {@link DynamicTrackedRace#attachRaceLog(RaceLog) race-log attachment} or
+     * {@link DynamicTrackedRace#attachRegattaLog(RegattaLog) regatta-log attachment} may still hold the race monitor.
+     * During race-log attachment, the {@link RaceChangeListener#raceLogAttached(RaceLog)} notification needed by
+     * cache resumption may also still be pending. A job is submitted only after its {@code LOADING} publication
+     * completes, so it cannot ingest fixes before caches have been suspended.
      */
     private void enqueueStatusAndProgress(final TrackedRaceStatusEnum status, final double progress,
             final AbstractLoadingJob jobToSubmit) {
