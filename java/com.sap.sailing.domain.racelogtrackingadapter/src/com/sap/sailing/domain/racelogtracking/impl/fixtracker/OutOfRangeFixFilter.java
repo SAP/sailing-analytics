@@ -24,29 +24,30 @@ import com.sap.sse.common.TimePoint;
  * <p>
  * For competitor tracks, the race's {@link DynamicTrackedRace#getStartOfTracking() start of tracking} and
  * {@link DynamicTrackedRace#getEndOfTracking() end of tracking} delimit the fixes to accept. Marks require additional
- * care: a {@link Mark} may have a continuously reporting tracker, but its position can also be recorded by a single
- * GPS fix when someone "pings" it. A mark pinged before the first race of a day is not necessarily pinged again for
- * each subsequent race unless it has moved. The recorded position is assumed to remain applicable until a new ping
- * supplies a replacement. Consequently, the absence of a fix within a race's tracking interval does not mean that
- * the mark's position is unknown; a fix outside that interval may be the only available evidence of its position.
+ * care: a {@link Mark} may have a continuously reporting tracker, but its position can also be recorded by a single GPS
+ * fix when someone "pings" it. A mark pinged before the first race of a day is not necessarily pinged again for each
+ * subsequent race unless it has moved. The recorded position is assumed to remain applicable until a new ping supplies
+ * a replacement. Consequently, the absence of a fix within a race's tracking interval does not mean that the mark's
+ * position is unknown; a fix outside that interval may be the only available evidence of its position.
  * <p>
- * {@link FixLoaderAndTracker} implements this fallback by accepting fixes outside the tracking interval when a mark
- * has no usable fix inside it. An empty track can receive its first fix, and later arrivals can improve the fallback
- * by being closer to the start of tracking from before it, or closer to the end of tracking from after it. For example,
- * a morning ping may supply a mark's position for an afternoon race, while a subsequently received ping just before
- * that race can provide a better fallback. Fixes already loaded are retained, and a fix at an existing timestamp may
- * replace the recorded value. Rejecting every fix outside the tracking interval would break these behaviors.
+ * {@link FixLoaderAndTracker} implements this fallback by accepting fixes outside the tracking interval when a mark has
+ * no usable fix inside it. An empty track can receive its first fix, and later arrivals can improve the fallback by
+ * being closer to the start of tracking from before it, or closer to the end of tracking from after it. For example, a
+ * morning ping may supply a mark's position for an afternoon race, while a subsequently received ping just before that
+ * race can provide a better fallback. Fixes already loaded are retained, and a fix at an existing timestamp may replace
+ * the recorded value. Rejecting every fix outside the tracking interval would break these behaviors.
  * <p>
  * To preserve those rules without repeating the full device mapping lookup for each arrival,
  * {@link #canReject(DeviceIdentifier, TimePoint, RegattaLogDeviceMappings)} first checks whether the timestamp is
- * outside the race's tracking interval. It then uses {@link RegattaLogDeviceMappings#getMarksForDevice(DeviceIdentifier)}
- * to obtain all marks to which the device could be mapped, irrespective of the device mappings' time ranges. If there
- * are no such marks, the out-of-range fix can be rejected immediately. Otherwise, rejection requires both of the
- * following conditions for <em>every</em> potentially affected mark:
+ * outside the race's tracking interval. It then uses
+ * {@link RegattaLogDeviceMappings#getMarksForDevice(DeviceIdentifier)} to obtain all marks to which the device could be
+ * mapped, irrespective of the device mappings' time ranges. If there are no such marks, the out-of-range fix can be
+ * rejected immediately. Otherwise, rejection requires both of the following conditions for <em>every</em> potentially
+ * affected mark:
  * <ul>
- * <li>The mark's track already contains a usable fix within the race's tracking interval, so it does not depend on
- * the out-of-range fallback. Usability is determined by {@link GPSFixTrack#getFirstFixAtOrAfter(TimePoint)}, which
- * takes fix validity into account; the mere presence of a raw fix in that interval is not sufficient.</li>
+ * <li>The mark's track already contains a usable fix within the race's tracking interval, so it does not depend on the
+ * out-of-range fallback. Usability is determined by {@link GPSFixTrack#getFirstFixAtOrAfter(TimePoint)}, which takes
+ * fix validity into account; the mere presence of a raw fix in that interval is not sufficient.</li>
  * <li>The incoming timestamp lies strictly before the first or strictly after the last raw fix already in that track.
  * These bounds may extend beyond the race's tracking interval because earlier fixes have been retained. Keeping all
  * timestamps within these bounds on the ordinary processing path preserves the possibility of replacing a previously
@@ -55,16 +56,16 @@ import com.sap.sse.common.TimePoint;
  * A missing or empty mark track, or one with only out-of-range fixes, therefore still needs the ordinary device mapping
  * lookup and the fallback selection in {@link FixLoaderAndTracker}. The same applies when the start of tracking is
  * unknown. An unknown end of tracking leaves the interval open towards the future. A {@code false} result from this
- * filter means that ordinary processing is required, not that the fix must be inserted. The listener also bypasses
- * the filter when live-delay reporting is requested, because that reporting needs the device mappings even for fixes
- * that will not be inserted.
+ * filter means that ordinary processing is required, not that the fix must be inserted. The listener also bypasses the
+ * filter when live-delay reporting is requested, because that reporting needs the device mappings even for fixes that
+ * will not be inserted.
  * <p>
  * The information needed from each mark track is cached in a {@link MarkTrackSummary}. Reusing an up-to-date summary
- * avoids acquiring the track's read lock for every irrelevant fix. The summary is checked against the race's track object,
- * its {@link GPSFixTrack#getFixesAndValidityVersion() fixes-and-validity revision}, its
- * {@link GPSFixTrack#getMillisecondsOverWhichToAverageSpeed() speed-averaging interval}, and the race's tracking bounds.
- * This also detects changes made by writers other than the owning {@link FixLoaderAndTracker}; the cache does not rely
- * on that loader having observed every addition or replacement.
+ * avoids acquiring the track's read lock for every irrelevant fix. The summary is checked against the race's track
+ * object, its {@link GPSFixTrack#getFixesAndValidityVersion() fixes-and-validity revision}, its
+ * {@link GPSFixTrack#getMillisecondsOverWhichToAverageSpeed() speed-averaging interval}, and the race's tracking
+ * bounds. This also detects changes made by writers other than the owning {@link FixLoaderAndTracker}; the cache does
+ * not rely on that loader having observed every addition or replacement.
  */
 class OutOfRangeFixFilter {
     private final DynamicTrackedRace race;
@@ -76,8 +77,8 @@ class OutOfRangeFixFilter {
 
     /**
      * Determines whether the receiving race can skip ordinary processing of a fix from {@code device} at
-     * {@code timePoint}, while preserving the mark-position fallback and replacement rules described above.
-     * Neither the fix nor any track is modified by this check.
+     * {@code timePoint}, while preserving the mark-position fallback and replacement rules described above. Neither the
+     * fix nor any track is modified by this check.
      *
      * @param device
      *            the device that supplied the fix
@@ -149,21 +150,23 @@ class OutOfRangeFixFilter {
          *
          * @param track
          *            the mark's track in the receiving race
-         * @param start
+         * @param startOfTracking
          *            the inclusive start of the race's tracking interval; must not be {@code null}
-         * @param end
+         * @param endOfTracking
          *            the inclusive end of the race's tracking interval, or {@code null} if tracking is open-ended
          */
-        private MarkTrackSummary(final GPSFixTrack<Mark, GPSFix> track, final TimePoint start, final TimePoint end) {
+        private MarkTrackSummary(final GPSFixTrack<Mark, GPSFix> track, final TimePoint startOfTracking,
+                final TimePoint endOfTracking) {
             this.track = track;
-            this.start = start;
-            this.end = end;
+            this.start = startOfTracking;
+            this.end = endOfTracking;
             track.lockForRead();
             try {
                 version = track.getFixesAndValidityVersion();
                 speedAveragingMillis = track.getMillisecondsOverWhichToAverageSpeed();
-                final GPSFix firstInRange = track.getFirstFixAtOrAfter(start);
-                hasInRangeFix = firstInRange != null && (end == null || !firstInRange.getTimePoint().after(end));
+                final GPSFix firstAtOrAfterStartOfTracking = track.getFirstFixAtOrAfter(startOfTracking);
+                hasInRangeFix = firstAtOrAfterStartOfTracking != null && (endOfTracking == null
+                        || !firstAtOrAfterStartOfTracking.getTimePoint().after(endOfTracking));
                 final GPSFix first = track.getFirstRawFix();
                 final GPSFix last = track.getLastRawFix();
                 firstRawFix = first == null ? null : first.getTimePoint();
@@ -174,19 +177,20 @@ class OutOfRangeFixFilter {
         }
 
         /**
-         * Checks whether this snapshot still describes the supplied track and tracking interval, without acquiring
-         * the track's read lock. This lets repeated checks of irrelevant fixes reuse the cached data instead of
-         * repeating the track queries performed by the constructor.
+         * Checks whether this snapshot still describes the supplied track and tracking interval, without acquiring the
+         * track's read lock. This lets repeated checks of irrelevant fixes reuse the cached data instead of repeating
+         * the track queries performed by the constructor.
          * <p>
-         * Track identity is compared first: replacing a track invalidates the snapshot even if the replacement has
-         * the same revision number. The {@link GPSFixTrack#getFixesAndValidityVersion() fixes-and-validity revision}
-         * detects accepted additions, replacements and validity-cache resets, including changes made outside the
-         * owning {@link FixLoaderAndTracker}. The speed-averaging interval is also compared because it affects fix
-         * validity. Finally, the supplied tracking bounds must match those used to determine {@link #hasInRangeFix}.
+         * Track identity is compared first: replacing a track invalidates the snapshot even if the replacement has the
+         * same revision number. The {@link GPSFixTrack#getFixesAndValidityVersion() fixes-and-validity revision}
+         * detects accepted additions, replacements and validity-cache resets, including changes made outside the owning
+         * {@link FixLoaderAndTracker}. The speed-averaging interval is also compared because it affects fix validity.
+         * Finally, the supplied tracking bounds must match those used to determine {@link #hasInRangeFix}.
          * <p>
          * The caller uses a failed check to rebuild the snapshot. It checks again before using
-         * {@link #canReject(TimePoint)}, falling back to ordinary processing if another change is detected. A successful
-         * check does not prevent subsequent writes; this method checks freshness rather than locking the track for use.
+         * {@link #canReject(TimePoint)}, falling back to ordinary processing if another change is detected. A
+         * successful check does not prevent subsequent writes; this method checks freshness rather than locking the
+         * track for use.
          *
          * @param trackToCheck
          *            the track obtained from the receiving race for this mark
@@ -194,8 +198,8 @@ class OutOfRangeFixFilter {
          *            the race's start of tracking as observed by the caller
          * @param endOfTracking
          *            the race's end of tracking as observed by the caller, or {@code null} if tracking is open-ended
-         * @return {@code true} if the track identity and all compared inputs still match this snapshot;
-         *         {@code false} if the cached information must not be used to reject the fix
+         * @return {@code true} if the track identity and all compared inputs still match this snapshot; {@code false}
+         *         if the cached information must not be used to reject the fix
          */
         private boolean isUpToDate(final GPSFixTrack<Mark, GPSFix> trackToCheck, final TimePoint startOfTracking,
                 final TimePoint endOfTracking) {
@@ -205,15 +209,15 @@ class OutOfRangeFixFilter {
         }
 
         /**
-         * Applies this mark's rejection conditions to a fix whose timestamp the enclosing filter has already found
+         * Applies this mark's rejection conditions to a fix whose timestamp the enclosing filter has already been found
          * to be outside the race's tracking interval. The caller must also have checked
          * {@link #isUpToDate(GPSFixTrack, TimePoint, TimePoint)} before relying on this snapshot.
          * <p>
          * A usable in-range fix means the mark does not need another out-of-range fix as a fallback position. The
          * incoming timestamp must additionally lie strictly outside the retained raw-fix bounds. Timestamps at those
          * bounds or between them are left to ordinary processing, where an already accepted fix may be replaced.
-         * Keeping that entire interval avoids caching every individual timestamp and conservatively allows the
-         * ordinary acceptance rules to decide about gaps between retained fixes as well.
+         * Keeping that entire interval avoids caching every individual timestamp and conservatively allows the ordinary
+         * acceptance rules to decide about gaps between retained fixes as well.
          * <p>
          * This decision concerns only this mark. The enclosing filter may reject the fix for the race only if every
          * mark potentially associated with its device allows rejection.
