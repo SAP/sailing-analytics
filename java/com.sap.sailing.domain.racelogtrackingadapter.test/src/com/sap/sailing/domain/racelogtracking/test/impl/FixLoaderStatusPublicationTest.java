@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -37,13 +36,13 @@ import com.sap.sailing.domain.tracking.TrackedRaceStatus;
 import com.sap.sailing.domain.tracking.TrackingDataLoader;
 import com.sap.sailing.domain.tracking.impl.DynamicTrackedRaceImpl;
 import com.sap.sse.common.impl.MillisecondsTimePoint;
-import com.sap.sse.util.impl.ThreadFactoryWithPriority;
+import com.sap.sse.util.ThreadPoolUtil;
 
 /** Exercises real job admission through regatta-log attachment and mapping events, not direct race.setStatus calls. */
 @Timeout(value = 30, unit = TimeUnit.SECONDS)
 public class FixLoaderStatusPublicationTest extends AbstractGPSFixStoreTest {
-    private final ExecutorService callers = Executors.newCachedThreadPool(new ThreadFactoryWithPriority(
-            "Loader publication test", Thread.NORM_PRIORITY, /* daemon */ true));
+    private final ExecutorService callers = ThreadPoolUtil.INSTANCE.createForegroundTaskThreadPoolExecutor(
+            /* size */ 3, "Loader publication test");
     private final List<TrackedRaceStatusEnum> publications = new CopyOnWriteArrayList<>();
     private final AtomicInteger activeCallbacks = new AtomicInteger();
     private final AtomicBoolean overlappingCallbacks = new AtomicBoolean();
@@ -84,6 +83,7 @@ public class FixLoaderStatusPublicationTest extends AbstractGPSFixStoreTest {
             finishLoading();
         }
         callers.shutdownNow();
+        assertTrue(callers.awaitTermination(/* timeout */ 5, TimeUnit.SECONDS));
     }
 
     @Test

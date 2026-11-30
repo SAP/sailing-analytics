@@ -14,8 +14,6 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
@@ -77,7 +75,6 @@ import com.sap.sse.common.WithID;
 import com.sap.sse.common.impl.MillisecondsDurationImpl;
 import com.sap.sse.common.impl.TimeRangeImpl;
 import com.sap.sse.util.ThreadPoolUtil;
-import com.sap.sse.util.impl.ThreadFactoryWithPriority;
 
 /**
  * This class listens to RaceLog Events, changes to the race and fix loading events and properly handles mappings and
@@ -135,11 +132,11 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
     private static final Logger logger = Logger.getLogger(FixLoaderAndTracker.class.getName());
     private static final ScheduledExecutorService executor = ThreadPoolUtil.INSTANCE.createForegroundTaskThreadPoolExecutor(
             FixLoaderAndTracker.class.getSimpleName());
-    // Resumption can wait for attachment. Do not occupy the bounded fix-loading pool with these callbacks,
-    // or blocked publishers could prevent unrelated races from finishing their loading jobs.
-    // There is at most one publisher per loader; cached daemon threads retire when idle.
-    private static final ExecutorService statusExecutor = Executors.newCachedThreadPool(new ThreadFactoryWithPriority(
-            "Fix loader status", Thread.NORM_PRIORITY, /* daemon */ true));
+    // Keep potentially blocking cache resumption off the fix-loading pool. A separate fixed-size pool suffices:
+    // attachment and mapping callbacks enqueue work without waiting for publication, so they can unblock
+    // publishers even when all publication workers are occupied. There is at most one publisher per loader.
+    private static final ScheduledExecutorService statusExecutor = ThreadPoolUtil.INSTANCE
+            .createForegroundTaskThreadPoolExecutor(FixLoaderAndTracker.class.getSimpleName() + " status");
 
     private final DynamicTrackedRace trackedRace;
     private final SensorFixStore sensorFixStore;
@@ -155,7 +152,12 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
      */
     private final Set<AbstractLoadingJob> loadingJobs = new HashSet<>();
 
-    /** Guarded by loadingJobs. The publisher never retains this monitor across a race callback. */
+    /**
+     * Guarded by {@link #loadingJobs}. The publisher releases that monitor before invoking
+     * {@link DynamicTrackedRace#onStatusChanged(TrackingDataLoader, TrackedRaceStatus)}, including its synchronous
+     * cache suspension/resumption and subsequent
+     * {@link RaceChangeListener#statusChanged(TrackedRaceStatus, TrackedRaceStatus)} notifications.
+     */
     private final Deque<StatusUpdate> pendingStatusUpdates = new ArrayDeque<>();
     private boolean statusPublisherRunning;
     private boolean initializingMappings = true;
