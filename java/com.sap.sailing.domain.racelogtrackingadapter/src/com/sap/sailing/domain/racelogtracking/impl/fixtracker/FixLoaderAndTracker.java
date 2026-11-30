@@ -1,7 +1,9 @@
 package com.sap.sailing.domain.racelogtracking.impl.fixtracker;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -12,6 +14,8 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
@@ -53,6 +57,7 @@ import com.sap.sailing.domain.tracking.DynamicTrackedRace;
 import com.sap.sailing.domain.tracking.Maneuver;
 import com.sap.sailing.domain.tracking.RaceChangeListener;
 import com.sap.sailing.domain.tracking.TrackedRace;
+import com.sap.sailing.domain.tracking.TrackedRaceStatus;
 import com.sap.sailing.domain.tracking.TrackingDataLoader;
 import com.sap.sailing.domain.tracking.impl.AbstractRaceChangeListener;
 import com.sap.sailing.domain.tracking.impl.DynamicGPSFixMovingTrackImpl;
@@ -72,6 +77,7 @@ import com.sap.sse.common.WithID;
 import com.sap.sse.common.impl.MillisecondsDurationImpl;
 import com.sap.sse.common.impl.TimeRangeImpl;
 import com.sap.sse.util.ThreadPoolUtil;
+import com.sap.sse.util.impl.ThreadFactoryWithPriority;
 
 /**
  * This class listens to RaceLog Events, changes to the race and fix loading events and properly handles mappings and
@@ -129,6 +135,12 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
     private static final Logger logger = Logger.getLogger(FixLoaderAndTracker.class.getName());
     private static final ScheduledExecutorService executor = ThreadPoolUtil.INSTANCE.createForegroundTaskThreadPoolExecutor(
             FixLoaderAndTracker.class.getSimpleName());
+    // Resumption can wait for attachment. Do not occupy the bounded fix-loading pool with these callbacks,
+    // or blocked publishers could prevent unrelated races from finishing their loading jobs.
+    // There is at most one publisher per loader; cached daemon threads retire when idle.
+    private static final ExecutorService statusExecutor = Executors.newCachedThreadPool(new ThreadFactoryWithPriority(
+            "Fix loader status", Thread.NORM_PRIORITY, /* daemon */ true));
+
     private final DynamicTrackedRace trackedRace;
     private final SensorFixStore sensorFixStore;
     private RegattaLogDeviceMappings<WithID> deviceMappings;
@@ -141,7 +153,12 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
      * complicated to ensure a consistent progress and not leak loader instances. In addition we would need to implement
      * one more {@link TrackingDataLoader} that ensures the loading state of the associated {@link TrackedRace}.
      */
-    private final Set<AbstractLoadingJob> loadingJobs = ConcurrentHashMap.newKeySet();
+    private final Set<AbstractLoadingJob> loadingJobs = new HashSet<>();
+
+    /** Guarded by loadingJobs. The publisher never retains this monitor across a race callback. */
+    private final Deque<StatusUpdate> pendingStatusUpdates = new ArrayDeque<>();
+    private boolean statusPublisherRunning;
+    private boolean initializingMappings = true;
     
     /**
      * This map contains the last maneuver for each competitor ID that was sent back. It is used to efficiently piggyback a
@@ -754,7 +771,7 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
      * If stopping non-preemtively, all already started loading jobs are finished. When GPS fixes are being loaded from
      * TracTrac for archived races, loading is automatically stopped. Finishing already started loading jobs ensures,
      * that e.g. bravo fixes are completely loaded even if loading from TracTrac is faster.<br>
-     * If stopping preemptively, the call will block until all already started loading jobs are aborted or finished.
+     * Status notification is asynchronous; this method does not wait for jobs or status callbacks to finish.
      * 
      * @param willBeRemoved
      *            if {@code true} then not only will tracking for the race be stopped, but the race is expected to be
@@ -762,28 +779,34 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
      *            the race. The race status will then be set to {@link TrackedRaceStatusEnum#REMOVED} instead of
      *            {@link TrackedRaceStatusEnum#FINISHED}.
      */
-    public void stop(boolean preemptive, boolean willBeRemoved) {
-        preemptiveStopRequested.set(preemptive);
-        willBeRemovedAfterStopping.set(willBeRemoved);
-        stopRequested.set(true);
+    public void stop(final boolean preemptive, final boolean willBeRemoved) {
+        synchronized (loadingJobs) {
+            preemptiveStopRequested.set(preemptive);
+            willBeRemovedAfterStopping.set(willBeRemoved);
+            stopRequested.set(true);
+            updateStatusAndProgress();
+        }
         trackedRace.removeListener(raceChangeListener);
         deviceMappings.stop();
-        synchronized (loadingJobs) {
-            if (loadingJobs.isEmpty()) {
-                setStatusAndProgress(willBeRemoved ? TrackedRaceStatusEnum.REMOVED : TrackedRaceStatusEnum.FINISHED, 1.0);
-            }
-        }
         sensorFixStore.removeListener(listener);
     }
 
     private void startTracking() {
-        // start out LOADING; if no mappings are found, the final updateStatusAndProgress() will recognize and switch to TRACKING
-        setStatusAndProgress(TrackedRaceStatusEnum.LOADING, 0.0);
-        this.deviceMappings = new FixLoaderDeviceMappings(trackedRace.getAttachedRegattaLogs(),
-                trackedRace.getRace().getName());
-        trackedRace.addListener(raceChangeListener);
-        this.deviceMappings.updateMappings();
-        updateStatusAndProgress(); // will switch to TRACKING immediately if no loading jobs are running based on the device mappings found
+        trackedRace.registerTrackingDataLoader(this);
+        synchronized (loadingJobs) {
+            enqueueStatusAndProgress(TrackedRaceStatusEnum.LOADING, /* progress */ 0.0, /* jobToSubmit */ null);
+        }
+        try {
+            this.deviceMappings = new FixLoaderDeviceMappings(trackedRace.getAttachedRegattaLogs(),
+                    trackedRace.getRace().getName());
+            trackedRace.addListener(raceChangeListener);
+            this.deviceMappings.updateMappings();
+        } finally {
+            synchronized (loadingJobs) {
+                initializingMappings = false;
+                updateStatusAndProgress();
+            }
+        }
     }
 
     private void loadFixesForExtendedTimeRange(final TimeRange extendedTimeRange) {
@@ -796,8 +819,77 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
                 new LoadFixesForNewlyCoveredTimeRangesJob(item, mappingsAndCoveredTimeRanges)));
     }
 
-    private void setStatusAndProgress(TrackedRaceStatusEnum status, double progress) {
-        trackedRace.onStatusChanged(this, new TrackedRaceStatusImpl(status, progress));
+    /**
+     * Called under loadingJobs. Publication is asynchronous even for the first caller: attachment callers may hold
+     * the race monitor or still owe a race-log notification needed by cache resumption. A job is submitted only after
+     * its LOADING publication completes, so it cannot ingest fixes before caches have been suspended.
+     */
+    private void enqueueStatusAndProgress(final TrackedRaceStatusEnum status, final double progress,
+            final AbstractLoadingJob jobToSubmit) {
+        assert Thread.holdsLock(loadingJobs);
+        final StatusUpdate last = pendingStatusUpdates.peekLast();
+        // Coalesce progress-only notifications, preserving status boundaries and every job's submission barrier.
+        if (jobToSubmit == null && last != null && last.jobToSubmit == null && last.status.getStatus() == status) {
+            pendingStatusUpdates.removeLast();
+        }
+        pendingStatusUpdates.addLast(new StatusUpdate(new TrackedRaceStatusImpl(status, progress), jobToSubmit));
+        if (!statusPublisherRunning) {
+            statusPublisherRunning = true;
+            statusExecutor.execute(this::publishStatusUpdates);
+        }
+    }
+
+    private void publishStatusUpdates() {
+        StatusUpdate update;
+        do {
+            final boolean publish;
+            synchronized (loadingJobs) {
+                update = pendingStatusUpdates.pollFirst();
+                // Once removal is requested, queued idle states must not start a resumption that might wait
+                // for logs which will never be attached. Keep LOADING barriers and the final REMOVED update.
+                publish = update != null && !(willBeRemovedAfterStopping.get()
+                        && (update.status.getStatus() == TrackedRaceStatusEnum.TRACKING
+                                || update.status.getStatus() == TrackedRaceStatusEnum.FINISHED));
+                if (update == null) {
+                    statusPublisherRunning = false;
+                    loadingJobs.notifyAll();
+                }
+            }
+            if (publish) {
+                try {
+                    trackedRace.onStatusChanged(this, update.status);
+                    if (update.jobToSubmit != null) {
+                        executor.execute(update.jobToSubmit);
+                    }
+                } catch (final Throwable failure) {
+                    // Never ingest a job whose LOADING callback failed, nor leave it permanently pending.
+                    if (update.jobToSubmit != null) {
+                        update.jobToSubmit.isFinished = true;
+                        update.jobToSubmit.updateProgress(/* newProgress */ 1.0);
+                    }
+                    logger.log(Level.SEVERE, "Error publishing loading status for FixLoaderAndTracker", failure);
+                }
+            }
+        } while (update != null);
+    }
+
+    private class StatusUpdate {
+        private final TrackedRaceStatus status;
+        private final AbstractLoadingJob jobToSubmit;
+
+        StatusUpdate(final TrackedRaceStatus status, final AbstractLoadingJob jobToSubmit) {
+            this.status = status;
+            this.jobToSubmit = jobToSubmit;
+        }
+    }
+
+    @Override
+    public void waitForPendingJobs() throws InterruptedException {
+        synchronized (loadingJobs) {
+            while (initializingMappings || !loadingJobs.isEmpty() || statusPublisherRunning) {
+                loadingJobs.wait();
+            }
+        }
     }
     
     /**
@@ -817,43 +909,57 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
      * {@link #loadingJobs}.
      */
     private void updateStatusAndProgress() {
+        updateStatusAndProgress(/* jobToSubmit */ null);
+    }
+
+    private void updateStatusAndProgress(final AbstractLoadingJob jobToSubmit) {
         synchronized (loadingJobs) {
             final TrackedRaceStatusEnum status;
             final double progress;
             if (!loadingJobs.isEmpty()) {
                 double progressSum = 0.0;
                 boolean allFinished = true;
-                for (AbstractLoadingJob loadingJob : loadingJobs) {
+                for (final AbstractLoadingJob loadingJob : loadingJobs) {
                     allFinished &= loadingJob.isFinished();
                     progressSum += loadingJob.getProgress();
                 }
                 if (allFinished) {
                     loadingJobs.clear();
-                    status = stopRequested.get() ? willBeRemovedAfterStopping.get() ? TrackedRaceStatusEnum.REMOVED : TrackedRaceStatusEnum.FINISHED : TrackedRaceStatusEnum.TRACKING;
+                    status = getIdleStatus();
                     progress = 1.0;
                 } else {
                     progress = progressSum / loadingJobs.size();
                     status = TrackedRaceStatusEnum.LOADING;
                 }
             } else {
-                status = stopRequested.get() ? willBeRemovedAfterStopping.get() ? TrackedRaceStatusEnum.REMOVED : TrackedRaceStatusEnum.FINISHED : TrackedRaceStatusEnum.TRACKING;
+                status = getIdleStatus();
                 progress = 1.0;
             }
-            setStatusAndProgress(status, progress);
+            enqueueStatusAndProgress(status, progress, jobToSubmit);
+            // Wake waitForPendingJobs(), not stop(): stopping does not wait for job completion.
             loadingJobs.notifyAll();
         }
     }
     
+    private TrackedRaceStatusEnum getIdleStatus() {
+        assert Thread.holdsLock(loadingJobs);
+        return initializingMappings ? TrackedRaceStatusEnum.LOADING
+                : stopRequested.get()
+                        ? willBeRemovedAfterStopping.get() ? TrackedRaceStatusEnum.REMOVED : TrackedRaceStatusEnum.FINISHED
+                        : TrackedRaceStatusEnum.TRACKING;
+    }
+
     /**
      * Adds a {@link AbstractLoadingJob} to track its loading state and updates the {@link FixLoaderAndTracker}'s
      * overall state on the {@link TrackedRace}.
      */
-    private void addLoadingJob(AbstractLoadingJob job) {
+    private void addLoadingJob(final AbstractLoadingJob job) {
         synchronized (loadingJobs) {
-            loadingJobs.add(job);
-            updateStatusAndProgress();
+            if (!stopRequested.get()) {
+                loadingJobs.add(job);
+                updateStatusAndProgress(job);
+            }
         }
-        executor.execute(job); // nothing security-related happening here, and we may not have a Subject/session; no need to associate with a Subject
     }
     
     /**

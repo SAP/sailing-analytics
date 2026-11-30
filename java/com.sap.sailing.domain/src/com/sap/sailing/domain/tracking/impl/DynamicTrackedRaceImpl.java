@@ -289,9 +289,24 @@ DynamicTrackedRace, GPSTrackListener<Competitor, GPSFixMoving> {
             loaderStatus.put(loader, status);
         }
     }
+
+    @Override
+    public void registerTrackingDataLoader(final TrackingDataLoader source) {
+        synchronized (loaderStatus) {
+            loaderStatus.putIfAbsent(source, new TrackedRaceStatusImpl(TrackedRaceStatusEnum.PREPARED, /* loadingProgress */ 0));
+        }
+    }
     
     @Override
     public void waitForLoadingToFinish() throws InterruptedException {
+        final List<TrackingDataLoader> loaders;
+        synchronized (loaderStatus) {
+            loaders = new ArrayList<>(loaderStatus.keySet());
+        }
+        // Include admitted jobs even if their asynchronous LOADING publication has not reached this race yet.
+        for (final TrackingDataLoader loader : loaders) {
+            loader.waitForPendingJobs();
+        }
         synchronized (getStatusNotifier()) {
             while (getStatus().getStatus() == TrackedRaceStatusEnum.PREPARED || getStatus().getStatus() == TrackedRaceStatusEnum.LOADING) {
                 try {
