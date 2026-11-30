@@ -16,6 +16,12 @@ For cache or snapshot freshness, use names such as "isUpToDate" and prose such a
 
 Write instructional, context-rich Javadoc for someone encountering the class for the first time. Explain its domain context, purpose, assumptions, and why non-obvious behavior is necessary, using readable prose and examples where helpful. Connect explanations to the relevant classes and methods with {@link ...} references. Avoid overly compact or abbreviated summaries that require prior knowledge of the implementation or discussion.
 
+## Mandatory deadlock review
+
+Whenever synchronization or locking code is touched, you MUST perform a deadlock review before completing the change. Trace both callers and callees, including callbacks, listener notifications, serialization, asynchronous work, and blocking waits. Record the lock acquisition order and check reverse orders, read-to-write upgrades, and dependencies on threads or events that need locks held by the waiting thread. Reentrant locks, fair locks, passing concurrency tests, and replacing a monitor with a read/write lock do not establish deadlock freedom.
+
+For each concrete risk, describe the competing thread/callback paths and add a deterministic, latch-controlled regression where practical. Check overlapping and reentrant lifecycle transitions as well as the normal path; moving work outside a lock must not allow an older operation to undo a newer state change. Run the relevant regressions and record the review, results, and any unresolved risks in the commit or issue handoff.
+
 ## Jenkins build workflow
 
 Use `cjj <issue-number>` to create the Jenkins job, then push the bug branch. GitHub Actions automatically triggers Jenkins after the preceding workflow completes. Do not manually launch the Jenkins build after creating the job or pushing, unless the user explicitly requests a manual build. An initially idle Jenkins job is expected while GitHub Actions runs.

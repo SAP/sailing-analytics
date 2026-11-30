@@ -199,10 +199,13 @@ public abstract class GPSFixTrackImpl<ItemType, FixType extends GPSFix> extends 
 
     @Override
     public void resumeValidityAndMaxSpeedCaching() {
+        // Reconciliation may repeat a reset after an overlapping load without a component suspension in between.
+        // Replace the previous listener in that case as well; otherwise every reset retains another live cache.
+        removeListener(maxSpeedCache);
         lockForWrite();
         try {
             this.validityCachingSuspended = false;
-            for (FixType fix : getRawFixes()) {
+            for (final FixType fix : getRawFixes()) {
                 fix.invalidateCache();
             }
             fixesAndValidityVersion++;

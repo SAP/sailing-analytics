@@ -387,16 +387,18 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      * holding the lock throughout prevents {@link #suspendAllCachesNotUpdatingWhileLoading()} from missing a listener
      * whose instance is still being constructed.
      * <p>
-     * {@link #suspendAllCachesNotUpdatingWhileLoading()}, {@link #resumeAllCachesNotUpdatingWhileLoading()} and
-     * {@link #setStatus(TrackedRaceStatus)} hold the exclusive write lock. Suspension therefore waits for ongoing
-     * calls to {@link #approximate(Competitor, TimePoint, TimePoint)} before invoking
-     * {@link CourseChangeBasedTrackApproximation#detachFromTrack()} and clearing {@link #maneuverApproximators}.
+     * Suspension, resumption and status changes use the write side only to update ownership, close the approximation
+     * gate and remove retired instances from the map. Suspension therefore waits for ongoing approximation calls,
+     * but listener detachment and component cache operations run after releasing the lock. In particular, resumption
+     * may wait for race-log attachment or restore mark passings and invoke loading-status callbacks. Holding this
+     * lock across those operations would prevent the callbacks from completing; see {@link #reconcileCacheSuspension()}.
      * The shared read lock lets different competitors' track fixes be analyzed concurrently; synchronization within
      * {@link CourseChangeBasedTrackApproximation} protects the analysis state for each individual competitor.
      * {@link java.util.concurrent.locks.ReentrantReadWriteLock#isFair() Fair} acquisition prevents repeated calls to
      * {@link #approximate(Competitor, TimePoint, TimePoint)} from starving
      * a pending {@link #suspendAllCachesNotUpdatingWhileLoading()} call. {@link #readObject(ObjectInputStream)}
-     * recreates this process-local lock after deserialization.
+     * recreates this process-local lock after deserialization. When both are needed, {@link #statusNotifier} is
+     * acquired first; no code holding this lock may acquire that monitor or invoke external cache operations.
      */
     private transient NamedReentrantReadWriteLock maneuverApproximatorsLock = createManeuverApproximatorsLock();
 
@@ -423,16 +425,18 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     private transient Object cacheInvalidationTimerLock;
 
     /**
-     * Effective local cache state, maintained by {@link #suspendAllCachesNotUpdatingWhileLoading()} and
-     * {@link #resumeAllCachesNotUpdatingWhileLoading()}. This flag is serialized, unlike the process-local
+     * Gate for approximation and maneuver invalidation while tracks are being loaded. An acquisition closes it
+     * immediately; resumption opens it only after track validity caches have been reset for an up-to-date transition.
+     * Component caches may still be finishing an older transition; {@link #reconcileCacheSuspension()} brings them
+     * into agreement with the requested state. This flag is serialized, unlike the process-local
      * {@link #cacheSuspensionCount}; deserialization must reconcile it with the replicated race status.
      */
     private volatile boolean cachesSuspended;
 
     /**
      * Number of outstanding suspension acquisitions in this process. Entering {@link TrackedRaceStatusEnum#LOADING}
-     * contributes one; each explicit bulk-import scope contributes another. Only the first acquisition suspends
-     * the caches, and only the last release resumes them. Guarded by the write side of
+     * contributes one; each explicit bulk-import scope contributes another. Only the first acquisition requests
+     * suspension, and only the last release requests resumption. Guarded by the write side of
      * {@link #maneuverApproximatorsLock}, excluding concurrent approximation creation and use.
      * <p>
      * This count must remain transient: explicit import scopes and their releases are not replicated. A replica
@@ -447,6 +451,26 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      * effective cache states therefore need not agree between primary and replica while local import scopes exist.
      */
     private transient int cacheSuspensionCount;
+
+    /**
+     * Identifies each effective suspension or resumption request. A suspend/resume pair must advance this generation
+     * even if an older resumption is still running: fixes may have arrived in between and require another validity
+     * reset. Together with {@link #appliedCacheSuspensionGeneration}, this records work for the reconciliation owner.
+     * Guarded by {@link #maneuverApproximatorsLock}.
+     */
+    private transient long cacheSuspensionGeneration;
+
+    /** Last generation completely applied by {@link #reconcileCacheSuspension()}; guarded by the lifecycle lock. */
+    private transient long appliedCacheSuspensionGeneration;
+
+    /**
+     * Gives one caller responsibility for applying component cache transitions outside the lifecycle lock. Other
+     * callers, including synchronous loading-status callbacks from that very transition, only publish their request
+     * and return. They must never wait for this owner: they may hold the tracked-race monitor, the course lock or a
+     * loader monitor needed by the owner. The owner checks the generation after each pass and applies newer requests
+     * before relinquishing responsibility. Guarded by {@link #maneuverApproximatorsLock}.
+     */
+    private transient boolean cacheTransitionInProgress;
 
     /**
      * Whether during {@link #cachesSuspended suspended caches mode} the maneuver re-calculation was triggered; will lead
@@ -3219,53 +3243,67 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
 
     protected void setStatus(final TrackedRaceStatus newStatus) {
         assert newStatus != null;
-        LockUtil.lockForWrite(maneuverApproximatorsLock);
-        try {
-            final TrackedRaceStatusEnum oldStatus;
-            synchronized (getStatusNotifier()) {
-                oldStatus = getStatus().getStatus();
+        final List<CourseChangeBasedTrackApproximation> retired;
+        synchronized (getStatusNotifier()) {
+            LockUtil.lockForWrite(maneuverApproximatorsLock);
+            try {
+                final TrackedRaceStatusEnum oldStatus = getStatus().getStatus();
                 this.status = newStatus;
+                // Loading owns one acquisition, independent of progress updates and explicit import scopes.
+                if (newStatus.getStatus() == TrackedRaceStatusEnum.LOADING && oldStatus != TrackedRaceStatusEnum.LOADING) {
+                    retired = acquireCacheSuspension();
+                } else {
+                    retired = Collections.emptyList();
+                    if (oldStatus == TrackedRaceStatusEnum.LOADING && newStatus.getStatus() != TrackedRaceStatusEnum.LOADING
+                            && newStatus.getStatus() != TrackedRaceStatusEnum.REMOVED) {
+                        releaseCacheSuspension();
+                    }
+                }
                 getStatusNotifier().notifyAll();
+            } finally {
+                LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
             }
-            // Status transitions own exactly one acquisition, regardless of loading-progress updates or local
-            // import nesting. Replication applies UpdateTrackedRaceStatus through this same path; on a freshly
-            // deserialized LOADING race, leaving loading releases the acquisition reconstructed by readObject().
-            if (newStatus.getStatus() == TrackedRaceStatusEnum.LOADING && oldStatus != TrackedRaceStatusEnum.LOADING) {
-                suspendAllCachesNotUpdatingWhileLoading();
-            } else if (oldStatus == TrackedRaceStatusEnum.LOADING && newStatus.getStatus() != TrackedRaceStatusEnum.LOADING && newStatus.getStatus() != TrackedRaceStatusEnum.REMOVED) {
-                resumeAllCachesNotUpdatingWhileLoading(); // asynchronous receivers may still have queued fixes
-            }
-        } finally {
-            LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
         }
+        retired.forEach(CourseChangeBasedTrackApproximation::detachFromTrack);
+        reconcileCacheSuspension();
     }
 
     public void suspendAllCachesNotUpdatingWhileLoading() {
+        final List<CourseChangeBasedTrackApproximation> retired;
         LockUtil.lockForWrite(maneuverApproximatorsLock);
         try {
-            if (cacheSuspensionCount++ == 0) {
-                cachesSuspended = true;
-                maneuverCache.suspend();
-                for (final CourseChangeBasedTrackApproximation approximator : maneuverApproximators.values()) {
-                    approximator.detachFromTrack();
-                }
-                maneuverApproximators.clear();
-                for (final GPSFixTrack<Competitor, GPSFixMoving> competitorTrack : tracks.values()) {
-                    competitorTrack.suspendValidityAndMaxSpeedCaching();
-                }
-                for (final GPSFixTrack<Mark, GPSFix> markTrack : markTracks.values()) {
-                    markTrack.suspendValidityAndMaxSpeedCaching();
-                }
-                if (markPassingCalculator != null) {
-                    markPassingCalculator.suspend();
-                }
-                crossTrackErrorCache.suspend();
-            }
+            retired = acquireCacheSuspension();
         } finally {
             LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
         }
+        retired.forEach(CourseChangeBasedTrackApproximation::detachFromTrack);
+        reconcileCacheSuspension();
     }
-    
+
+    /** Records an acquisition under the lifecycle write lock; removed listeners are retired outside that lock. */
+    private List<CourseChangeBasedTrackApproximation> acquireCacheSuspension() {
+        final List<CourseChangeBasedTrackApproximation> retired;
+        if (cacheSuspensionCount++ == 0) {
+            cachesSuspended = true;
+            cacheSuspensionGeneration++;
+            retired = new ArrayList<>(maneuverApproximators.values());
+            maneuverApproximators.clear();
+        } else {
+            retired = Collections.emptyList();
+        }
+        return retired;
+    }
+
+    /** Records a release under the lifecycle write lock without calling any component cache or listener. */
+    private void releaseCacheSuspension() {
+        if (cacheSuspensionCount == 0) {
+            throw new IllegalStateException("Unbalanced cache resumption for " + getRaceIdentifier());
+        }
+        if (--cacheSuspensionCount == 0) {
+            cacheSuspensionGeneration++;
+        }
+    }
+
     public void waitForAllRaceLogsAttached() {
         final Object latchForRaceLogs = new Object();
         final Iterable<Triple<Leaderboard, RaceColumn, Fleet>> expectedLinks = TrackedRaceImpl.this.getRaceLogResolver()
@@ -3299,31 +3337,144 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     public void resumeAllCachesNotUpdatingWhileLoading() {
         LockUtil.lockForWrite(maneuverApproximatorsLock);
         try {
-            if (cacheSuspensionCount == 0) {
-                throw new IllegalStateException("Unbalanced cache resumption for " + getRaceIdentifier());
-            }
-            if (--cacheSuspensionCount == 0) {
-                shortTimeWindCache.clearCache();
-                for (final GPSFixTrack<Competitor, GPSFixMoving> competitorTrack : tracks.values()) {
-                    competitorTrack.resumeValidityAndMaxSpeedCaching();
-                }
-                for (final GPSFixTrack<Mark, GPSFix> markTrack : markTracks.values()) {
-                    markTrack.resumeValidityAndMaxSpeedCaching();
-                }
-                cachesSuspended = false;
-                if (markPassingCalculator != null) {
-                    markPassingCalculator.resume();
-                }
-                crossTrackErrorCache.resume();
-                maneuverCache.resume(); // resume before recalculation to decide about fingerprint matching
-                if (triggerManeuverCacheInvalidationForAllCompetitors) {
-                    triggerManeuverCacheInvalidationForAllCompetitors = false;
-                    triggerManeuverCacheRecalculationForAllCompetitors();
-                }
+            releaseCacheSuspension();
+        } finally {
+            LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
+        }
+        reconcileCacheSuspension();
+    }
+
+    /**
+     * Applies the requested cache state after releasing this class's lifecycle lock and status-monitor acquisitions.
+     * Usually the caller performs its transition synchronously. If another caller is already applying a transition,
+     * this call returns immediately and that owner reconciles the newer generation before finishing. This also permits reentrant
+     * loading callbacks: restoring stored mark passings can extend tracking times and request another suspension.
+     * Waiting for the owner here would deadlock if the caller held a race, course or loader lock needed by it.
+     * <p>
+     * The owner still runs on its caller's thread. Callers must therefore avoid retaining other locks needed by
+     * attachment or cache callbacks. For example, a loader that holds its job-list monitor while reporting completion
+     * can still block the attachment callback needed by maneuver-cache resumption. Releasing the lifecycle lock
+     * removes that lock's wait dependencies; it cannot release monitors acquired further up the caller's stack.
+     * <p>
+     * Every effective transition advances a generation, including a suspend/resume pair while a previous resumption
+     * is still running. Comparing only the requested boolean would miss the fixes loaded during that pair. A failed
+     * pass leaves approximation disabled and its generation unapplied, allowing a later lifecycle call to retry.
+     */
+    private void reconcileCacheSuspension() {
+        final boolean apply;
+        LockUtil.lockForWrite(maneuverApproximatorsLock);
+        try {
+            apply = !cacheTransitionInProgress && appliedCacheSuspensionGeneration != cacheSuspensionGeneration;
+            if (apply) {
+                cacheTransitionInProgress = true;
             }
         } finally {
             LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
         }
+        if (apply) {
+            boolean completed = false;
+            try {
+                while (!completed) {
+                    final long generation;
+                    final boolean suspend;
+                    LockUtil.lockForRead(maneuverApproximatorsLock);
+                    try {
+                        generation = cacheSuspensionGeneration;
+                        suspend = cacheSuspensionCount > 0;
+                    } finally {
+                        LockUtil.unlockAfterRead(maneuverApproximatorsLock);
+                    }
+                    if (suspend) {
+                        suspendComponentCaches();
+                    } else {
+                        resumeComponentCaches(generation);
+                    }
+                    LockUtil.lockForWrite(maneuverApproximatorsLock);
+                    try {
+                        completed = generation == cacheSuspensionGeneration;
+                        if (completed) {
+                            appliedCacheSuspensionGeneration = generation;
+                            cacheTransitionInProgress = false;
+                        }
+                    } finally {
+                        LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
+                    }
+                }
+            } finally {
+                if (!completed) {
+                    LockUtil.lockForWrite(maneuverApproximatorsLock);
+                    try {
+                        cachesSuspended = true;
+                        cacheTransitionInProgress = false;
+                    } finally {
+                        LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Called only by the reconciliation owner, outside the lifecycle lock. */
+    private void suspendComponentCaches() {
+        maneuverCache.suspend();
+        for (final GPSFixTrack<Competitor, GPSFixMoving> competitorTrack : tracks.values()) {
+            competitorTrack.suspendValidityAndMaxSpeedCaching();
+        }
+        for (final GPSFixTrack<Mark, GPSFix> markTrack : markTracks.values()) {
+            markTrack.suspendValidityAndMaxSpeedCaching();
+        }
+        if (markPassingCalculator != null) {
+            markPassingCalculator.suspend();
+        }
+        crossTrackErrorCache.suspend();
+    }
+
+    /**
+     * Resets track validity before allowing approximation again, then resumes the calculators. Their callbacks may
+     * supersede this transition, so each subsequent phase checks its generation. A phase already in progress may
+     * complete after a newer suspension was requested; the owner then applies that suspension before finishing.
+     */
+    private void resumeComponentCaches(final long generation) {
+        shortTimeWindCache.clearCache();
+        for (final GPSFixTrack<Competitor, GPSFixMoving> competitorTrack : tracks.values()) {
+            competitorTrack.resumeValidityAndMaxSpeedCaching();
+        }
+        for (final GPSFixTrack<Mark, GPSFix> markTrack : markTracks.values()) {
+            markTrack.resumeValidityAndMaxSpeedCaching();
+        }
+        LockUtil.lockForWrite(maneuverApproximatorsLock);
+        try {
+            if (generation == cacheSuspensionGeneration && cacheSuspensionCount == 0) {
+                cachesSuspended = false;
+            }
+        } finally {
+            LockUtil.unlockAfterWrite(maneuverApproximatorsLock);
+        }
+        if (isCacheResumptionUpToDate(generation) && markPassingCalculator != null) {
+            markPassingCalculator.resume();
+        }
+        if (isCacheResumptionUpToDate(generation)) {
+            crossTrackErrorCache.resume();
+        }
+        if (isCacheResumptionUpToDate(generation)) {
+            maneuverCache.resume(); // decide about fingerprint matching before triggering recalculation
+        }
+        if (isCacheResumptionUpToDate(generation) && triggerManeuverCacheInvalidationForAllCompetitors) {
+            triggerManeuverCacheInvalidationForAllCompetitors = false;
+            triggerManeuverCacheRecalculationForAllCompetitors();
+        }
+    }
+
+    /** Checks whether a resumption phase still belongs to the requested generation; it does not reserve that state. */
+    private boolean isCacheResumptionUpToDate(final long generation) {
+        final boolean result;
+        LockUtil.lockForRead(maneuverApproximatorsLock);
+        try {
+            result = generation == cacheSuspensionGeneration && cacheSuspensionCount == 0;
+        } finally {
+            LockUtil.unlockAfterRead(maneuverApproximatorsLock);
+        }
+        return result;
     }
 
     /**
