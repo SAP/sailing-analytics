@@ -164,7 +164,7 @@ class OutOfRangeFixFilter {
                 speedAveragingMillis = track.getMillisecondsOverWhichToAverageSpeed();
                 final GPSFix firstInRange = track.getFirstFixAtOrAfter(start);
                 hasInRangeFix = firstInRange != null && (end == null || !firstInRange.getTimePoint().after(end));
-                final GPSFix first = track.getFirstRawFixAtOrAfter(TimePoint.BeginningOfTime);
+                final GPSFix first = track.getFirstRawFix();
                 final GPSFix last = track.getLastRawFix();
                 firstRawFix = first == null ? null : first.getTimePoint();
                 lastRawFix = last == null ? null : last.getTimePoint();
