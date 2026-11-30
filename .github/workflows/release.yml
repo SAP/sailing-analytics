@@ -105,6 +105,7 @@ jobs:
     runs-on: ${{ github.event.inputs.runner_cpus != '' && format('ubuntu-latest-{0}cpu', github.event.inputs.runner_cpus) || 'ubuntu-latest' }}
     outputs:
       skip_tests: ${{ steps.mode.outputs.skip_tests }}
+      release_tag: ${{ steps.published_release.outputs.tag }}
     steps:
       - name: Determine build mode
         id: mode
@@ -320,6 +321,16 @@ jobs:
           asset_path: ./dist/${{ env.SIMPLE_VERSION_INFO }}/release-notes.txt
           asset_name: release-notes.txt
           asset_content_type: text/plain
+      - name: Record published release
+        id: published_release
+        # A successful build alone does not mean that a release was published:
+        # PRs and non-release branches skip release creation and asset uploads.
+        if: >-
+          ${{ steps.create_release.outcome == 'success'
+              && steps.upload-release-asset-tar-gz.outcome == 'success'
+              && steps.upload-release-asset-release-notes-txt.outcome == 'success' }}
+        shell: bash
+        run: echo "tag=$SIMPLE_VERSION_INFO" >> "$GITHUB_OUTPUT"
       - name: Trigger CI job
         env:
           CI_JOB_USERNAME: ${{ vars.CI_JOB_USERNAME }}
@@ -437,3 +448,78 @@ jobs:
             exit 1
           fi
 
+  # Publish images in the originating workflow so fork PRs retain GitHub's
+  # restricted permissions. Only the existing Docker branches publish images,
+  # after the build job has successfully created a release and uploaded both assets.
+  # This is more or less a copy of the create-docker-image.yml workflow file,
+  # only that it doesn't have to search for the release asset but know from
+  # the build job which one it is.
+  create-docker-image-job:
+    needs: build
+    if: >-
+      ${{ needs.build.result == 'success'
+          && needs.build.outputs.release_tag != ''
+          && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/docker-24' || github.ref == 'refs/heads/docker-25') }}
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ github.ref_name }}
+      RELEASE: ${{ needs.build.outputs.release_tag }}
+    steps:
+      - name: Convert repo name to lowercase GHCR package
+        id: ghcr
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          # GITHUB_REPOSITORY is in format owner/repo; GHCR requires lowercase.
+          PACKAGE=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          echo "PACKAGE=$PACKAGE" >> "$GITHUB_OUTPUT"
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Use the same source revision as the build, even if the branch has advanced.
+          ref: ${{ github.sha }}
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@53851d14592bedcffcf25ea515637cff71ef929a
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@6524bf65af31da8d45b59e8c27de4bd072b392f5 # v3.8.0
+      - name: Login to ghcr.io to upload sailing-analytics image
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Copy a few files
+        shell: bash
+        run: |
+          cp "java/target/env.sh" docker/
+          cp "java/target/start" docker/
+          cp "java/target/configuration/JavaSE-11.profile" docker/
+      - name: Download release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Download this build's published asset, rather than the latest release
+        # with a branch prefix, which may belong to an overlapping build.
+        run: gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern "$RELEASE.tar.gz" --dir docker
+      - name: Build & push Docker image
+        uses: docker/build-push-action@ca877d9245402d1537745e0e356eab47c3520991 # v6.13.0
+        with:
+          build-args: RELEASE=${{ env.RELEASE }}
+          tags: |
+            ghcr.io/${{ steps.ghcr.outputs.PACKAGE }}:${{ env.RELEASE }}
+            ghcr.io/${{ steps.ghcr.outputs.PACKAGE }}:${{ env.BRANCH == 'main' && 'latest' || env.BRANCH == 'docker-24' && 'latest-24' || 'latest-25' }}
+          annotations: |
+            maintainer=axel.uhl@sap.com
+            index:org.opencontainers.image.title=Eclipse Azimuth Sailing Analytics
+            index:org.opencontainers.image.description=The Eclipse Azimuth Sailing Analytics Web Application
+          file: ${{ env.BRANCH == 'docker-24' && 'docker/Dockerfile_sapsailing_on_sapmachine24' || env.BRANCH == 'docker-25' && 'docker/Dockerfile_sapsailing_on_sapmachine25' || 'docker/Dockerfile' }}
+          context: docker/
+          platforms: linux/amd64,linux/arm64
+          push: true
+      - name: Clean up copied files
+        shell: bash
+        run: rm docker/start docker/env.sh docker/JavaSE-11.profile "docker/$RELEASE.tar.gz"
