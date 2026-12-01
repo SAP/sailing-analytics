@@ -994,6 +994,10 @@ public class MockedTrackedRace implements DynamicTrackedRace {
     }
 
     @Override
+    public void registerTrackingDataLoader(final TrackingDataLoader source) {
+    }
+
+    @Override
     public void waitUntilNotLoading() {
     }
 
