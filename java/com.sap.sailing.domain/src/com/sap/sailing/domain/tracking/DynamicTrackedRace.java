@@ -217,6 +217,19 @@ public interface DynamicTrackedRace extends TrackedRace {
     void onStatusChanged(TrackingDataLoader source, TrackedRaceStatus status);
 
     /**
+     * Registers an asynchronous loader before it admits jobs or publishes its first status. Registration has no
+     * listener or cache side effects and makes pending work visible to {@link #waitForLoadingToFinish()}.
+     * <p>
+     * The race retains a reference to the loader until it reports {@link TrackedRaceStatusEnum#FINISHED} or
+     * {@link TrackedRaceStatusEnum#REMOVED} through {@link #onStatusChanged(TrackingDataLoader, TrackedRaceStatus)}.
+     * That terminal status implicitly unregisters the loader; there is no separate unregister operation. A stop
+     * request must leave the loader registered while admitted jobs are still pending, so that
+     * {@link #waitForLoadingToFinish()} can await them. Once those jobs finish, the loader must publish its terminal
+     * status to release the reference.
+     */
+    void registerTrackingDataLoader(TrackingDataLoader source);
+
+    /**
      * whenever a new course design is published by the race committee and the appropriate event occurs in the race log,
      * this method is called to propagate the course design to the tracking provider.
      * 
