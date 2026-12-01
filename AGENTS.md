@@ -22,6 +22,12 @@ Whenever synchronization or locking code is touched, you MUST perform a deadlock
 
 For each concrete risk, describe the competing thread/callback paths and add a deterministic, latch-controlled regression where practical. Check overlapping and reentrant lifecycle transitions as well as the normal path; moving work outside a lock must not allow an older operation to undo a newer state change. Run the relevant regressions and record the review, results, and any unresolved risks in the commit or issue handoff.
 
+## Git commit message prefixes
+
+- Default to a bug/issue-number prefix only when the current branch is named `bug<issue-number>`, using that same number (e.g., branch `bug6214` -> `bug6214: description`).
+- In all other cases, including on `main` or `eclipse-main`, ask the user which prefix to use before committing, unless the user has already explicitly specified it.
+- You may suggest candidate prefixes from relevant issues, but must not choose one merely because an issue appears related; obtain the user's confirmation.
+
 ## Jenkins build workflow
 
 Use `cjj <issue-number>` to create the Jenkins job, then push the bug branch. GitHub Actions automatically triggers Jenkins after the preceding workflow completes. Do not manually launch the Jenkins build after creating the job or pushing, unless the user explicitly requests a manual build. An initially idle Jenkins job is expected while GitHub Actions runs.
