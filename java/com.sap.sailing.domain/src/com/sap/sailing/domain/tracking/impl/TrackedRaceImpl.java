@@ -3268,6 +3268,20 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
         reconcileCacheSuspension();
     }
 
+    /**
+     * Acquires a process-local cache suspension for bulk fix ingestion. Acquisitions may overlap ordinary race
+     * loading or other import scopes; each successful call must be paired with
+     * {@link #resumeAllCachesNotUpdatingWhileLoading()}.
+     * <p>
+     * Under the lifecycle write lock, {@link #acquireCacheSuspension()} disables approximation and returns any
+     * approximators evicted from {@link #maneuverApproximators}. Eviction alone does not unregister their track
+     * listeners. This method releases the lock before calling
+     * {@link CourseChangeBasedTrackApproximation#detachFromTrack()} on every returned instance, permanently
+     * retiring those approximators before invoking {@link #reconcileCacheSuspension()}. This keeps listener
+     * detachment and component cache operations outside the lifecycle critical section. If another transition
+     * already owns reconciliation, it applies the requested component state; this call does not wait for that
+     * owner to finish.
+     */
     public void suspendAllCachesNotUpdatingWhileLoading() {
         final List<CourseChangeBasedTrackApproximation> retired;
         LockUtil.lockForWrite(maneuverApproximatorsLock);
@@ -3280,8 +3294,28 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
         reconcileCacheSuspension();
     }
 
-    /** Records an acquisition under the lifecycle write lock; removed listeners are retired outside that lock. */
+    /**
+     * Records one suspension acquisition while the caller holds the write lock of
+     * {@link #maneuverApproximatorsLock}. When {@link #cacheSuspensionCount} changes from zero to one, this method
+     * disables approximation, advances the reconciliation generation and removes existing approximators from
+     * {@link #maneuverApproximators}. Their track listeners remain registered: the returned list transfers
+     * responsibility for completing their retirement to the caller.
+     * <p>
+     * The caller must release the lifecycle write lock and any acquisition of {@link #getStatusNotifier()}, then
+     * invoke {@link CourseChangeBasedTrackApproximation#detachFromTrack()} on every returned instance before
+     * calling {@link #reconcileCacheSuspension()}. Detachment unregisters the listener and prevents subsequent
+     * callbacks from processing fixes, including notifications that captured the listener before its removal.
+     * Keeping this work outside the lifecycle critical section avoids retaining the lifecycle lock while
+     * acquiring an approximator monitor or accessing track listeners. The returned instances must still be
+     * detached if another lifecycle transition intervenes; they are the evicted instances, not any replacements
+     * created after resumption. See {@link #suspendAllCachesNotUpdatingWhileLoading()} for the calling pattern.
+     *
+     * @return a non-null list of evicted approximators that the caller must detach outside the lock; empty when
+     *         another suspension acquisition was already outstanding or there were no approximators to evict.
+     *         The acquisition is recorded even when this list is empty.
+     */
     private List<CourseChangeBasedTrackApproximation> acquireCacheSuspension() {
+        assert maneuverApproximatorsLock.isWriteLockedByCurrentThread();
         final List<CourseChangeBasedTrackApproximation> retired;
         if (cacheSuspensionCount++ == 0) {
             cachesSuspended = true;
@@ -3296,6 +3330,7 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
 
     /** Records a release under the lifecycle write lock without calling any component cache or listener. */
     private void releaseCacheSuspension() {
+        assert maneuverApproximatorsLock.isWriteLockedByCurrentThread();
         if (cacheSuspensionCount == 0) {
             throw new IllegalStateException("Unbalanced cache resumption for " + getRaceIdentifier());
         }
