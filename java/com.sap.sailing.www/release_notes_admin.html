@@ -25,6 +25,10 @@
           <div class="innerContent">
           <h2 class="articleSubheadline">November 2026</h2>
           <ul class="bulletList">
+                <li>Fixed a race-loading deadlock involving race-log or regatta-log attachment and loading-status
+                    updates. Removing a race also skips queued cache resumption that could otherwise wait for
+                    missing race logs. See
+                    <a href="https://github.com/eclipse-sailing-analytics/sailing-analytics/issues/6366">issue #6366</a>.</li>
                 <li>Master data imports of GPS and sensor fixes now batch race-tracker notifications and avoid
                     redundant device-mapping cache updates. Competitor and sensor fixes outside a race's tracking
                     interval are filtered earlier, reducing processing overhead on archive servers with many
