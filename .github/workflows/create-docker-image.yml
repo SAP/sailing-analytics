@@ -3,10 +3,6 @@ permissions:
   contents: read
   packages: write
 on:
-  workflow_run:
-    workflows: [release]
-    types: [completed]
-    branches: [main, docker-24, docker-25]
   workflow_dispatch:
     inputs:
       release:
