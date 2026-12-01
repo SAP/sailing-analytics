@@ -951,10 +951,22 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
      * {@link #loadingJobs}.
      */
     private void updateStatusAndProgress() {
-        updateStatusAndProgress(/* jobToSubmit */ null);
+        updateStatusAndProgressAndScheduleJob(/* jobToSubmit */ null);
     }
 
-    private void updateStatusAndProgress(final AbstractLoadingJob jobToSubmit) {
+    /**
+     * Computes the aggregate status and progress of this loader and queues their publication on the tracked race.
+     * When a new loading job has been admitted by {@link #addLoadingJob(AbstractLoadingJob)}, it is queued with the
+     * status update so that {@link #publishStatusUpdates()} can submit it for execution after the associated
+     * {@link TrackedRaceStatusEnum#LOADING} notification completes successfully. This ordering lets the race suspend
+     * its caches before the job starts ingesting fixes. Both publication and job execution are asynchronous, so
+     * callers can finish race-log or regatta-log attachment without waiting for status callbacks.
+     *
+     * @param jobToSubmit
+     *            a newly admitted job already registered in {@link #loadingJobs}, or {@code null} when only status
+     *            and progress need updating
+     */
+    private void updateStatusAndProgressAndScheduleJob(final AbstractLoadingJob jobToSubmit) {
         synchronized (loadingJobs) {
             final TrackedRaceStatusEnum status;
             final double progress;
@@ -999,7 +1011,7 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
         synchronized (loadingJobs) {
             if (!stopRequested.get()) {
                 loadingJobs.add(job);
-                updateStatusAndProgress(job);
+                updateStatusAndProgressAndScheduleJob(job);
             }
         }
     }
