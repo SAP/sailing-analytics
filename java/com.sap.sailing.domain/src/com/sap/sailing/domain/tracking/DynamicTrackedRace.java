@@ -20,18 +20,22 @@ public interface DynamicTrackedRace extends TrackedRace {
     /**
      * Suspends derived caches for bulk fix ingestion. Calls may be nested with ordinary race loading;
      * every successful call must be paired with {@link #resumeAllCachesNotUpdatingWhileLoading()}.
-     * Approximation is disabled and existing approximators are retired before this call returns. Component cache
-     * transitions normally finish synchronously. If a transition is already running, this call records the requested
-     * state without waiting for it: the transition owner applies that state before finishing. Waiting could deadlock
-     * a loading-status callback holding a race or loader lock needed by the owner.
+     * Approximation is disabled and existing approximators are retired before this call returns. Suspension of
+     * track validity/max-speed caching, maneuver caching, mark-passing calculation and cross-track-error caching
+     * normally finishes synchronously. If an earlier suspension or resumption call is still updating those caches,
+     * this call records its request and returns after retiring the approximators. The earlier call checks for newer
+     * requests and applies the most recently requested state before finishing. This allows loading-status callbacks
+     * to request suspension without waiting for a cache resumption that needs the callback to return, or needs a
+     * race or loader lock held by the callback.
      */
     void suspendAllCachesNotUpdatingWhileLoading();
 
     /**
      * Releases one loading/import suspension. The last release requests resumption, resetting track validity before
-     * approximation is enabled again. An overlapping or reentrant request is reconciled by the transition already
-     * in progress, as described by {@link #suspendAllCachesNotUpdatingWhileLoading()}. In that case this method does
-     * not wait for component caches to finish resuming.
+     * approximation is enabled again. If an earlier suspension or resumption call is still updating the caches,
+     * it applies this request as described by {@link #suspendAllCachesNotUpdatingWhileLoading()}. In that case this
+     * method returns without waiting for track validity/max-speed caching, maneuver caching, mark-passing
+     * calculation and cross-track-error caching to resume.
      */
     void resumeAllCachesNotUpdatingWhileLoading();
 

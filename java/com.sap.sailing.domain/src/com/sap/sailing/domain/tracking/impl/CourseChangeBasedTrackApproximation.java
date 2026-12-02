@@ -84,6 +84,9 @@ public class CourseChangeBasedTrackApproximation implements Serializable, GPSTra
 
     private final GPSFixTrack<Competitor, GPSFixMoving> track;
     private final BoatClass boatClass;
+
+    /** Whether the owning race will reconstruct this listener from its restored track instead of serializing it. */
+    private final boolean transientListener;
     private final FixWindow fixWindow;
     
     /**
@@ -453,9 +456,24 @@ public class CourseChangeBasedTrackApproximation implements Serializable, GPSTra
         }
     }
 
-    public CourseChangeBasedTrackApproximation(GPSFixTrack<Competitor, GPSFixMoving> track, BoatClass boatClass, boolean logFixes) {
+    public CourseChangeBasedTrackApproximation(final GPSFixTrack<Competitor, GPSFixMoving> track,
+            final BoatClass boatClass, final boolean logFixes) {
+        this(track, boatClass, logFixes, /* transientListener */ false);
+    }
+
+    /**
+     * Creates an incremental approximation and registers it on {@code track} before scanning existing fixes.
+     * {@link TrackedRaceImpl#approximate(Competitor, TimePoint, TimePoint)} uses a transient listener because its
+     * approximator map is process-local: transferring the listener without its map entry would retain an orphaned
+     * approximation on the replica. Standalone callers use the public constructor to retain the listener's
+     * serialization behavior. The choice is fixed before registration, so even a concurrent listener snapshot
+     * sees the intended policy.
+     */
+    CourseChangeBasedTrackApproximation(final GPSFixTrack<Competitor, GPSFixMoving> track,
+            final BoatClass boatClass, final boolean logFixes, final boolean transientListener) {
         this.track = track;
         this.boatClass = boatClass;
+        this.transientListener = transientListener;
         this.fixWindow = new FixWindow(logFixes);
         this.maneuverCandidates = new TreeSet<>(TimedComparator.INSTANCE);
         track.addListener(this);
@@ -510,11 +528,12 @@ public class CourseChangeBasedTrackApproximation implements Serializable, GPSTra
     }
     
     /**
-     * We want the listener relationship with the track to be serialized, e.g., during initial load / replication
+     * Standalone approximations retain their listener relationship during serialization. Race-owned approximations
+     * are rebuilt from restored tracks instead; see {@link TrackedRaceImpl#approximate(Competitor, TimePoint, TimePoint)}.
      */
     @Override
     public boolean isTransient() {
-        return false;
+        return transientListener;
     }
 
     @Override
