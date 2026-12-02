@@ -245,7 +245,7 @@ public class SingleRaceLeaderboardPanel extends LeaderboardPanel<SingleRaceLeade
      * the race identified by {@link #preSelectedRace} otherwise.
      */
     @Override
-    public Map<CompetitorDTO, LeaderboardRowDTO> getRowsToDisplay() {
+    protected Map<CompetitorDTO, LeaderboardRowDTO> buildRowsToDisplay() {
         Map<CompetitorDTO, LeaderboardRowDTO> result;
         Iterable<CompetitorDTO> allFilteredCompetitors = competitorSelectionProvider.getFilteredCompetitors();
         result = new HashMap<>();

@@ -394,6 +394,9 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
     private boolean initialCompetitorFilterHasBeenApplied = false;
     private final boolean showCompetitorFilterStatus;
 
+    /** Transient cache valid only for the duration of one {@link #updateLeaderboard} call. */
+    private Map<CompetitorDTO, LeaderboardRowDTO> cachedRowsToDisplay;
+
     protected CompetitorFilterPanel competitorFilterPanel;
 
     /**
@@ -2582,50 +2585,55 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
                 columnToCollapseAndExpandAgain.changeExpansionState(/* expand */ true);
             }
             adjustDelayToLive();
-            final Map<CompetitorDTO, LeaderboardRowDTO> rowsToDisplay = getRowsToDisplay();
-            Set<LeaderboardRowDTO> rowsToAdd = new HashSet<>(rowsToDisplay.values());
-            Map<Integer, LeaderboardRowDTO> rowsToUpdate = new HashMap<>();
-            synchronized (getData().getList()) {
-                int index = 0;
-                for (Iterator<LeaderboardRowDTO> i = getData().getList().iterator(); i.hasNext();) {
-                    LeaderboardRowDTO oldRow = i.next();
-                    LeaderboardRowDTO newRow = rowsToDisplay.get(oldRow.competitor);
-                    if (newRow != null) {
-                        rowsToUpdate.put(index++, newRow); // update row in place, preserving its selection state
-                        rowsToAdd.remove(newRow); // no need to add this row when it was updated in-place
-                    } else {
-                        i.remove(); // old row's competitor not found in new rows' competitors; remove old row from
-                                    // table
+            cachedRowsToDisplay = buildRowsToDisplay();
+            final Map<CompetitorDTO, LeaderboardRowDTO> rowsToDisplay = cachedRowsToDisplay;
+            try {
+                Set<LeaderboardRowDTO> rowsToAdd = new HashSet<>(rowsToDisplay.values());
+                Map<Integer, LeaderboardRowDTO> rowsToUpdate = new HashMap<>();
+                synchronized (getData().getList()) {
+                    int index = 0;
+                    for (Iterator<LeaderboardRowDTO> i = getData().getList().iterator(); i.hasNext();) {
+                        LeaderboardRowDTO oldRow = i.next();
+                        LeaderboardRowDTO newRow = rowsToDisplay.get(oldRow.competitor);
+                        if (newRow != null) {
+                            rowsToUpdate.put(index++, newRow); // update row in place, preserving its selection state
+                            rowsToAdd.remove(newRow); // no need to add this row when it was updated in-place
+                        } else {
+                            i.remove(); // old row's competitor not found in new rows' competitors; remove old row from
+                                        // table
+                        }
+                    }
+                    for (Entry<Integer, LeaderboardRowDTO> updateEntry : rowsToUpdate.entrySet()) {
+                        getData().getList().set(updateEntry.getKey(), updateEntry.getValue());
+                        // no need to update selection which is based on an EntityIdentityComparator
+                        updateSelection(updateEntry.getValue());
+                    }
+                    for (LeaderboardRowDTO rowToAdd : rowsToAdd) {
+                        getData().getList().add(rowToAdd);
+                        updateSelection(rowToAdd);
                     }
                 }
-                for (Entry<Integer, LeaderboardRowDTO> updateEntry : rowsToUpdate.entrySet()) {
-                    getData().getList().set(updateEntry.getKey(), updateEntry.getValue());
-                    // no need to update selection which is based on an EntityIdentityComparator
-                    updateSelection(updateEntry.getValue());
+                RaceColumn<?> lastRaceColumn = null;
+                for (int i = getLeaderboardTable().getColumnCount() - 1; i >= 0; i--) {
+                    if (getLeaderboardTable().getColumn(i) instanceof LeaderboardPanel.RaceColumn) {
+                        lastRaceColumn = (RaceColumn<?>) getLeaderboardTable().getColumn(i);
+                        break;
+                    }
                 }
-                for (LeaderboardRowDTO rowToAdd : rowsToAdd) {
-                    getData().getList().add(rowToAdd);
-                    updateSelection(rowToAdd);
+                for (int i = 0; i < getLeaderboardTable().getColumnCount(); i++) {
+                    AbstractSortableColumnWithMinMax<?, ?> c = (AbstractSortableColumnWithMinMax<?, ?>) getLeaderboardTable()
+                            .getColumn(i);
+                    c.updateMinMax();
+                    processAutoExpands(c, lastRaceColumn);
                 }
-            }
-            RaceColumn<?> lastRaceColumn = null;
-            for (int i = getLeaderboardTable().getColumnCount() - 1; i >= 0; i--) {
-                if (getLeaderboardTable().getColumn(i) instanceof LeaderboardPanel.RaceColumn) {
-                    lastRaceColumn = (RaceColumn<?>) getLeaderboardTable().getColumn(i);
-                    break;
+                if (leaderboardTable.getCurrentlySortedColumn() != null) {
+                    leaderboardTable.sort();
+                } else {
+                    AbstractSortableColumnWithMinMax<LeaderboardRowDTO, ?> columnToSortFor = getDefaultSortColumn();
+                    leaderboardTable.sortColumn(columnToSortFor, columnToSortFor.getPreferredSortingOrder().isAscending());
                 }
-            }
-            for (int i = 0; i < getLeaderboardTable().getColumnCount(); i++) {
-                AbstractSortableColumnWithMinMax<?, ?> c = (AbstractSortableColumnWithMinMax<?, ?>) getLeaderboardTable()
-                        .getColumn(i);
-                c.updateMinMax();
-                processAutoExpands(c, lastRaceColumn);
-            }
-            if (leaderboardTable.getCurrentlySortedColumn() != null) {
-                leaderboardTable.sort();
-            } else {
-                AbstractSortableColumnWithMinMax<LeaderboardRowDTO, ?> columnToSortFor = getDefaultSortColumn();
-                leaderboardTable.sortColumn(columnToSortFor, columnToSortFor.getPreferredSortingOrder().isAscending());
+            } finally {
+                cachedRowsToDisplay = null;
             }
 
             if (!isEmbedded) {
@@ -2747,12 +2755,27 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
     }
 
     /**
-     * Extracts the rows to display of the <code>leaderboard</code>. These are all {@link AbstractLeaderboardDTO#rows
-     * rows} in case {@link #preSelectedRace} is <code>null</code>, or only the rows of the competitors who scored in
-     * the race identified by {@link #preSelectedRace} otherwise.
+     * Returns the rows to display, filtered to the competitors currently shown. During a {@link #updateLeaderboard}
+     * call the result is cached so that repeated calls within the same tick (e.g. from each bar column's
+     * {@code updateMinMax}) do not rebuild the map. The cache is cleared before {@link #updateLeaderboard} returns.
+     *
+     * @see #buildRowsToDisplay()
      */
-    @Override
-    public abstract Map<CompetitorDTO, LeaderboardRowDTO> getRowsToDisplay();
+    public final Map<CompetitorDTO, LeaderboardRowDTO> getRowsToDisplay() {
+        final Map<CompetitorDTO, LeaderboardRowDTO> result;
+        if (cachedRowsToDisplay != null) {
+            result = cachedRowsToDisplay;
+        } else {
+            result = buildRowsToDisplay();
+        }
+        return result;
+    }
+
+    /**
+     * Builds the rows to display of the <code>leaderboard</code>, filtered to the competitors currently shown.
+     * Called by {@link #getRowsToDisplay()}, which caches the result for the duration of a {@link #updateLeaderboard} call.
+     */
+    protected abstract Map<CompetitorDTO, LeaderboardRowDTO> buildRowsToDisplay();
 
     /**
      * The {@link LeaderboardDTO} holds {@link LeaderboardDTO#getRaceList() races} as {@link RaceColumnDTO} objects.
