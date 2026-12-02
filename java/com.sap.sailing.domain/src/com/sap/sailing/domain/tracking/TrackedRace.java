@@ -904,6 +904,30 @@ public interface TrackedRace
      * Whenever a {@link RegattaLog} is attached, fixes are loaded from the {@link SensorFixStore} for all mappings
      * found in the {@code RegattaLog} in a separate thread. This method blocks if there is such a thread loading
      * fixes, until that thread is finished.
+     * <p>
+     * This is a blocking operation for independent caller threads. It must not be called, directly or indirectly,
+     * from synchronous callbacks invoked while admitting loading jobs, loading fixes or publishing status.
+     * In particular, this includes:
+     * <ul>
+     * <li>Calls from a {@link TrackingDataLoader} to
+     * {@link DynamicTrackedRace#onStatusChanged(TrackingDataLoader, TrackedRaceStatus)}, including synchronous cache
+     * suspension/resumption and the resulting
+     * {@link RaceChangeListener#statusChanged(TrackedRaceStatus, TrackedRaceStatus)} listener notifications.</li>
+     * <li>Calls from a fix-loading job to tracks or this race when recording fixes, including the resulting
+     * {@link GPSTrackListener} and {@link RaceChangeListener} notifications.</li>
+     * <li>Calls from {@link #attachRaceLog(RaceLog)} or {@link #attachRegattaLog(RegattaLog)} to
+     * {@link RaceChangeListener#raceLogAttached(RaceLog)} or
+     * {@link RaceChangeListener#regattaLogAttached(RegattaLog)}, and regatta-log listeners handling device-mapping
+     * events, whose callbacks must return to complete an attachment or release locks required by loading or
+     * status publication.</li>
+     * </ul>
+     * Such callbacks can otherwise wait for their own call stack to return. The caller must also hold no race,
+     * status, course, track or other lock needed by loading or publication, and must not postpone a required
+     * race-log attachment until after this method returns. Enabling assertions can detect some of these violations,
+     * but does not provide exhaustive deadlock detection for arbitrary callbacks or caller-held locks.
+     *
+     * @throws AssertionError
+     *             if assertions are enabled and the implementation detects an unsafe calling context
      */
     void waitForLoadingToFinish() throws InterruptedException;
 
