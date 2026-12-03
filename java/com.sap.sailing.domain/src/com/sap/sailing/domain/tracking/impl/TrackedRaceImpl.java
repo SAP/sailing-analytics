@@ -373,8 +373,14 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      * as maneuver candidates, an early stage of {@link ManeuverDetector#detectManeuvers() maneuver detection}.
      * Each instance retains its analysis state and observes the competitor's {@link #tracks track} for new fixes,
      * allowing the maneuver candidates to be updated incrementally during live tracking.
+     * <p>
+     * Both this map and its instances' track-listener relationships are process-local. Serialization can encounter
+     * a track before this race, or between removing an approximator from this map and detaching its listener.
+     * Transferring either representation could therefore leave an orphaned listener or an out-of-date approximation
+     * on the replica. {@link #readObject(ObjectInputStream)} creates an empty map, and the replica reconstructs
+     * approximators lazily from its restored tracks once cache initialization permits approximation.
      */
-    private final ConcurrentMap<Competitor, CourseChangeBasedTrackApproximation> maneuverApproximators;
+    private transient ConcurrentMap<Competitor, CourseChangeBasedTrackApproximation> maneuverApproximators;
 
     /**
      * Coordinates access to the per-competitor {@link #maneuverApproximators track-fix approximations}, which identify
@@ -389,16 +395,19 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      * <p>
      * Suspension, resumption and status changes use the write side only to update ownership, close the approximation
      * gate and remove retired instances from the map. Suspension therefore waits for ongoing approximation calls,
-     * but listener detachment and component cache operations run after releasing the lock. In particular, resumption
-     * may wait for race-log attachment or restore mark passings and invoke loading-status callbacks. Holding this
-     * lock across those operations would prevent the callbacks from completing; see {@link #reconcileCacheSuspension()}.
+     * but listener detachment, track validity/max-speed cache resets, and suspension or resumption of
+     * {@link #maneuverCache}, {@link #markPassingCalculator} and {@link #crossTrackErrorCache} run after releasing
+     * the lock. In particular, resumption may wait for race-log attachment or restore mark passings and invoke
+     * loading-status callbacks. Holding this lock across those operations would prevent the callbacks from
+     * completing; see {@link #reconcileCacheSuspension()}.
      * The shared read lock lets different competitors' track fixes be analyzed concurrently; synchronization within
      * {@link CourseChangeBasedTrackApproximation} protects the analysis state for each individual competitor.
      * {@link java.util.concurrent.locks.ReentrantReadWriteLock#isFair() Fair} acquisition prevents repeated calls to
      * {@link #approximate(Competitor, TimePoint, TimePoint)} from starving
      * a pending {@link #suspendAllCachesNotUpdatingWhileLoading()} call. {@link #readObject(ObjectInputStream)}
      * recreates this process-local lock after deserialization. When both are needed, {@link #statusNotifier} is
-     * acquired first; no code holding this lock may acquire that monitor or invoke external cache operations.
+     * acquired first; no code holding this lock may acquire that monitor or call
+     * {@link #suspendComponentCaches()} or {@link #resumeComponentCaches(long)}.
      */
     private transient NamedReentrantReadWriteLock maneuverApproximatorsLock = createManeuverApproximatorsLock();
 
@@ -427,11 +436,13 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     /**
      * Gate for approximation and maneuver invalidation while tracks are being loaded. An acquisition closes it
      * immediately; resumption opens it only after track validity caches have been reset for an up-to-date transition.
-     * Component caches may still be finishing an older transition; {@link #reconcileCacheSuspension()} brings them
-     * into agreement with the requested state. This flag is serialized, unlike the process-local
-     * {@link #cacheSuspensionCount}; deserialization must reconcile it with the replicated race status.
+     * The track validity/max-speed caches, {@link #maneuverCache}, {@link #markPassingCalculator} and
+     * {@link #crossTrackErrorCache} may still be finishing an older suspension or resumption call;
+     * {@link #reconcileCacheSuspension()} repeats that work if the requested state has changed in the meantime.
+     * This gate is process-local: {@link #readObject(ObjectInputStream)} closes it until
+     * {@link #initializeAfterDeserialization()} has normalized the component caches according to race status.
      */
-    private volatile boolean cachesSuspended;
+    private transient volatile boolean cachesSuspended;
 
     /**
      * Number of outstanding suspension acquisitions in this process. Entering {@link TrackedRaceStatusEnum#LOADING}
@@ -441,10 +452,10 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      * <p>
      * This count must remain transient: explicit import scopes and their releases are not replicated. A replica
      * inheriting a count greater than one could otherwise wait forever for releases that occur only on the primary.
-     * {@link #readObject(ObjectInputStream)} reconstructs at most one provisional acquisition from
-     * {@link #cachesSuspended}. After initialization, a loading race retains it until a replicated status transition
-     * out of loading releases it; an active, non-loading race releases it during
-     * {@link #initializeAfterDeserialization()}. Removed races retain their suspension.
+     * {@link #readObject(ObjectInputStream)} derives ownership solely from {@link #status}: one acquisition for
+     * {@link TrackedRaceStatusEnum#LOADING} or {@link TrackedRaceStatusEnum#REMOVED}, none otherwise. A loading
+     * race retains its acquisition until a replicated transition out of loading releases it. Removed races remain
+     * suspended. The primary's status and component-cache flags need not have been serialized atomically.
      * <p>
      * For example, LOADING plus one MDI scope gives the primary a count of two, but the replica reconstructs one.
      * Leaving LOADING releases the replica's acquisition even if the primary's MDI scope is still open. Counts and
@@ -455,20 +466,28 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     /**
      * Identifies each effective suspension or resumption request. A suspend/resume pair must advance this generation
      * even if an older resumption is still running: fixes may have arrived in between and require another validity
-     * reset. Together with {@link #appliedCacheSuspensionGeneration}, this records work for the reconciliation owner.
+     * reset. {@link #reconcileCacheSuspension()} compares this with {@link #appliedCacheSuspensionGeneration}
+     * to determine whether it must suspend or resume the caches again.
      * Guarded by {@link #maneuverApproximatorsLock}.
      */
     private transient long cacheSuspensionGeneration;
 
-    /** Last generation completely applied by {@link #reconcileCacheSuspension()}; guarded by the lifecycle lock. */
+    /**
+     * Last generation completely applied by {@link #reconcileCacheSuspension()}; guarded by
+     * {@link #maneuverApproximatorsLock}.
+     */
     private transient long appliedCacheSuspensionGeneration;
 
     /**
-     * Gives one caller responsibility for applying component cache transitions outside the lifecycle lock. Other
-     * callers, including synchronous loading-status callbacks from that very transition, only publish their request
-     * and return. They must never wait for this owner: they may hold the tracked-race monitor, the course lock or a
-     * loader monitor needed by the owner. The owner checks the generation after each pass and applies newer requests
-     * before relinquishing responsibility. Guarded by {@link #maneuverApproximatorsLock}.
+     * Indicates that one invocation of {@link #reconcileCacheSuspension()} is already calling
+     * {@link #suspendComponentCaches()} or {@link #resumeComponentCaches(long)} with
+     * {@link #maneuverApproximatorsLock} released. Those methods update the track validity/max-speed caches,
+     * {@link #maneuverCache}, {@link #markPassingCalculator} and {@link #crossTrackErrorCache}.
+     * Other callers, including synchronous loading-status callbacks from that invocation, update
+     * {@link #cacheSuspensionCount} and {@link #cacheSuspensionGeneration} and return without waiting for it.
+     * They may hold the tracked-race monitor, course lock or loader monitor needed by the invocation in progress;
+     * waiting for it would therefore risk deadlock. That invocation checks the generation after each pass and
+     * repeats the work for newer requests before clearing this flag. Guarded by {@link #maneuverApproximatorsLock}.
      */
     private transient boolean cacheTransitionInProgress;
 
@@ -882,15 +901,18 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      * When de-serializing, a possibly remote {@link #windStore} is ignored because it is transient. Instead, an
      * {@link EmptyWindStore} is used for the de-serialized instance.
      */
-    private void readObject(ObjectInputStream ois) throws ClassNotFoundException, IOException {
+    private void readObject(final ObjectInputStream ois) throws ClassNotFoundException, IOException {
         ois.defaultReadObject();
         maneuverApproximatorsLock = createManeuverApproximatorsLock();
-        // Reconstruct one provisional acquisition, not the primary's nesting depth; source-local import releases
-        // will never arrive here. This also supports older streams containing only the cachesSuspended flag.
-        // Reconciliation with status is deferred to initializeAfterDeserialization(), where caches such as
-        // crossTrackErrorCache are initialized and can safely be resumed. Reconstruction assumes that the
-        // serialized status and cachesSuspended flag form a coherent snapshot.
-        cacheSuspensionCount = cachesSuspended ? 1 : 0;
+        maneuverApproximators = new ConcurrentHashMap<>();
+        // Source-local import releases will never arrive here. Reconstruct ownership only from race status,
+        // which may have been serialized before or after the primary updated its component-cache flags.
+        final TrackedRaceStatusEnum restoredStatus = status.getStatus();
+        cacheSuspensionCount = restoredStatus == TrackedRaceStatusEnum.LOADING
+                || restoredStatus == TrackedRaceStatusEnum.REMOVED ? 1 : 0;
+        // Keep approximation closed until all tracks and transient caches are ready to be normalized.
+        cachesSuspended = true;
+        cacheSuspensionGeneration = 1;
         distancesFromStarboardSideOfStartLineProjectedOntoLineCache = new ConcurrentHashMap<>();
         distancesFromStarboardSideOfStartLineProjectedOntoLineCacheLastAccessTimes = new ConcurrentHashMap<>();
         getRace().getCourse().addCourseListener(this);
@@ -921,6 +943,16 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
         logger.info("Deserialized race " + getRace().getName());
     }
     
+    /**
+     * Completes replica cache initialization after the object graph and its race-log links have been restored.
+     * {@link #readObject(ObjectInputStream)} has already derived suspension ownership from {@link #status}, but
+     * the serialized competitor and mark tracks may still carry the primary's unrelated validity-cache flags.
+     * Always reconcile those tracks, {@link #maneuverCache} and the newly created {@link #crossTrackErrorCache},
+     * even for an active race whose primary was not suspended. Resumption resets fix validity and max-speed
+     * caches before allowing new approximators; loading and removed races instead suspend all component caches.
+     * This uses {@link #reconcileCacheSuspension()} so overlapping or reentrant status changes supersede an
+     * older initialization pass in the same way as ordinary cache lifecycle changes.
+     */
     @Override
     public void initializeAfterDeserialization() {
         crossTrackErrorCache = new CrossTrackErrorCache(this); // this invokes this.addListener(crossTrackErrorCache)
@@ -933,13 +965,8 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
         } catch (PatchFailedException e) {
             throw new RuntimeException(e);
         } // a bit unclean: this also tries to work on the DynamicTrackedRaceImpl which isn't fully initialized yet; see also bug6039
-        // An active race that is not LOADING must not retain a primary-local import acquisition. Release the
-        // provisional acquisition from readObject() here. A LOADING race instead waits for setStatus() to receive
-        // the replicated transition out of loading; REMOVED preserves the existing no-resumption policy.
-        if (cachesSuspended && getStatus().getStatus() != TrackedRaceStatusEnum.LOADING
-                && getStatus().getStatus() != TrackedRaceStatusEnum.REMOVED) {
-            resumeAllCachesNotUpdatingWhileLoading();
-        }
+        // The initial generation is deliberately unapplied, regardless of the primary's cache state.
+        reconcileCacheSuspension();
         ensureManeuverCacheIsFilledForAllCompetitors();  // a bit unclean: this also tries to work on the DynamicTrackedRaceImpl which isn't fully initialized yet; see also bug6039
     }
 
@@ -3013,7 +3040,8 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
                 final CourseChangeBasedTrackApproximation approximation = existing != null ? existing
                         : maneuverApproximators.computeIfAbsent(competitor,
                                 c -> new CourseChangeBasedTrackApproximation(getTrack(c),
-                                        race.getBoatOfCompetitor(c).getBoatClass(), /* logFixes */ false));
+                                        race.getBoatOfCompetitor(c).getBoatClass(), /* logFixes */ false,
+                                        /* transientListener */ true));
                 result = approximation.approximate(from, to);
             }
         } finally {
@@ -3273,14 +3301,22 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      * loading or other import scopes; each successful call must be paired with
      * {@link #resumeAllCachesNotUpdatingWhileLoading()}.
      * <p>
-     * Under the lifecycle write lock, {@link #acquireCacheSuspension()} disables approximation and returns any
-     * approximators evicted from {@link #maneuverApproximators}. Eviction alone does not unregister their track
-     * listeners. This method releases the lock before calling
-     * {@link CourseChangeBasedTrackApproximation#detachFromTrack()} on every returned instance, permanently
-     * retiring those approximators before invoking {@link #reconcileCacheSuspension()}. This keeps listener
-     * detachment and component cache operations outside the lifecycle critical section. If another transition
-     * already owns reconciliation, it applies the requested component state; this call does not wait for that
-     * owner to finish.
+     * While holding the write lock of {@link #maneuverApproximatorsLock}, {@link #acquireCacheSuspension()}
+     * disables approximation and returns the approximators removed from {@link #maneuverApproximators}.
+     * Removal from the map alone does not unregister their track listeners. This method releases
+     * {@link #maneuverApproximatorsLock} before calling
+     * {@link CourseChangeBasedTrackApproximation#detachFromTrack()} on each removed instance, then calls
+     * {@link #reconcileCacheSuspension()} to suspend the track validity/max-speed caches,
+     * {@link #maneuverCache}, {@link #markPassingCalculator} and {@link #crossTrackErrorCache}.
+     * Detaching listeners can acquire an approximator's monitor, and resuming these caches can invoke loading-status
+     * callbacks or wait for race-log attachment. Keeping those calls outside {@link #maneuverApproximatorsLock}
+     * allows another thread, or a synchronous callback, to record a suspension or resumption request.
+     * <p>
+     * If another invocation of {@link #reconcileCacheSuspension()} is already updating these caches, this call
+     * returns after recording its request and detaching its removed approximators. The invocation in progress
+     * checks {@link #cacheSuspensionGeneration} and applies the most recently requested state before it finishes.
+     * This call does not wait for that invocation, because it may hold a race or loader monitor that the invocation
+     * needs in order to finish.
      */
     public void suspendAllCachesNotUpdatingWhileLoading() {
         final List<CourseChangeBasedTrackApproximation> retired;
@@ -3301,13 +3337,14 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
      * {@link #maneuverApproximators}. Their track listeners remain registered: the returned list transfers
      * responsibility for completing their retirement to the caller.
      * <p>
-     * The caller must release the lifecycle write lock and any acquisition of {@link #getStatusNotifier()}, then
-     * invoke {@link CourseChangeBasedTrackApproximation#detachFromTrack()} on every returned instance before
+     * The caller must release the write lock of {@link #maneuverApproximatorsLock} and any acquisition of
+     * {@link #getStatusNotifier()}, then invoke {@link CourseChangeBasedTrackApproximation#detachFromTrack()}
+     * on every returned instance before
      * calling {@link #reconcileCacheSuspension()}. Detachment unregisters the listener and prevents subsequent
      * callbacks from processing fixes, including notifications that captured the listener before its removal.
-     * Keeping this work outside the lifecycle critical section avoids retaining the lifecycle lock while
-     * acquiring an approximator monitor or accessing track listeners. The returned instances must still be
-     * detached if another lifecycle transition intervenes; they are the evicted instances, not any replacements
+     * Keeping this work outside {@link #maneuverApproximatorsLock} avoids holding that lock while acquiring an
+     * approximator monitor or accessing track listeners. The returned instances must still be detached if another
+     * suspension or resumption intervenes; they are the evicted instances, not any replacements
      * created after resumption. See {@link #suspendAllCachesNotUpdatingWhileLoading()} for the calling pattern.
      *
      * @return a non-null list of evicted approximators that the caller must detach outside the lock; empty when
@@ -3328,7 +3365,12 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
         return retired;
     }
 
-    /** Records a release under the lifecycle write lock without calling any component cache or listener. */
+    /**
+     * Decrements {@link #cacheSuspensionCount} while the caller holds the write lock of
+     * {@link #maneuverApproximatorsLock}. The last release advances {@link #cacheSuspensionGeneration} so that
+     * {@link #reconcileCacheSuspension()} will resume the caches after the caller releases the lock.
+     * This method only records the request; it does not reset track caches, resume calculators or notify listeners.
+     */
     private void releaseCacheSuspension() {
         assert maneuverApproximatorsLock.isWriteLockedByCurrentThread();
         if (cacheSuspensionCount == 0) {
@@ -3380,20 +3422,31 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     }
 
     /**
-     * Applies the requested cache state after releasing this class's lifecycle lock and status-monitor acquisitions.
-     * Usually the caller performs its transition synchronously. If another caller is already applying a transition,
-     * this call returns immediately and that owner reconciles the newer generation before finishing. This also permits reentrant
-     * loading callbacks: restoring stored mark passings can extend tracking times and request another suspension.
-     * Waiting for the owner here would deadlock if the caller held a race, course or loader lock needed by it.
+     * Makes the track validity/max-speed caches, {@link #maneuverCache}, {@link #markPassingCalculator} and
+     * {@link #crossTrackErrorCache} agree with the suspension requested by {@link #cacheSuspensionCount}.
+     * The caller must first release its acquisitions of {@link #maneuverApproximatorsLock} and
+     * {@link #statusNotifier}. This method briefly takes {@link #maneuverApproximatorsLock} to select one invocation
+     * to do the work, recorded by {@link #cacheTransitionInProgress}; that invocation then calls
+     * {@link #suspendComponentCaches()} or {@link #resumeComponentCaches(long)} with the lock released.
+     * If another invocation is already doing this work, this method returns immediately. The invocation in progress
+     * checks {@link #cacheSuspensionGeneration} after each pass and repeats the work for any newer request before
+     * finishing. No task is submitted to an executor here: the selected invocation runs on its caller's thread.
      * <p>
-     * The owner still runs on its caller's thread. Callers must therefore avoid retaining other locks needed by
-     * attachment or cache callbacks. For example, a loader that holds its job-list monitor while reporting completion
-     * can still block the attachment callback needed by maneuver-cache resumption. Releasing the lifecycle lock
-     * removes that lock's wait dependencies; it cannot release monitors acquired further up the caller's stack.
+     * For example, {@link MarkPassingCalculator#resume()} can restore stored mark passings, extend tracking times
+     * and invoke a loading-status callback that requests suspension again. That callback must be able to record its
+     * request without waiting for the resumption that invoked it to return. The same rule applies to a callback on
+     * another thread holding a race, course or loader lock needed by the invocation doing the cache work.
      * <p>
-     * Every effective transition advances a generation, including a suspend/resume pair while a previous resumption
-     * is still running. Comparing only the requested boolean would miss the fixes loaded during that pair. A failed
-     * pass leaves approximation disabled and its generation unapplied, allowing a later lifecycle call to retry.
+     * Callers must also avoid retaining other locks needed by attachment or cache callbacks. For example, a loader
+     * holding its job-list monitor while reporting completion can block the attachment callback needed by
+     * {@link ManeuverCacheDelegate#resume()}. Releasing {@link #maneuverApproximatorsLock} cannot release monitors
+     * acquired further up the caller's stack.
+     * <p>
+     * Every effective suspension or resumption advances {@link #cacheSuspensionGeneration}, including a
+     * suspend/resume pair while a previous resumption is still running. Comparing only the requested boolean
+     * would miss the fixes loaded during that pair and could skip their required track-validity reset. A failed
+     * pass leaves approximation disabled and its generation unapplied, allowing a later suspension or resumption
+     * call to retry.
      */
     private void reconcileCacheSuspension() {
         final boolean apply;
@@ -3449,7 +3502,11 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
         }
     }
 
-    /** Called only by the reconciliation owner, outside the lifecycle lock. */
+    /**
+     * Suspends {@link #maneuverCache}, validity/max-speed caching on competitor and mark tracks,
+     * {@link #markPassingCalculator} and {@link #crossTrackErrorCache}. Called only by the invocation selected in
+     * {@link #reconcileCacheSuspension()}, with {@link #maneuverApproximatorsLock} released.
+     */
     private void suspendComponentCaches() {
         maneuverCache.suspend();
         for (final GPSFixTrack<Competitor, GPSFixMoving> competitorTrack : tracks.values()) {
@@ -3465,9 +3522,13 @@ public abstract class TrackedRaceImpl extends TrackedRaceWithWindEssentials impl
     }
 
     /**
-     * Resets track validity before allowing approximation again, then resumes the calculators. Their callbacks may
-     * supersede this transition, so each subsequent phase checks its generation. A phase already in progress may
-     * complete after a newer suspension was requested; the owner then applies that suspension before finishing.
+     * Clears {@link #shortTimeWindCache}, resets validity/max-speed caching on competitor and mark tracks, then
+     * permits approximation again if {@code generation} still matches the requested resumption. Next it resumes
+     * {@link #markPassingCalculator}, {@link #crossTrackErrorCache} and {@link #maneuverCache}, checking the
+     * generation before each call because their callbacks may request another suspension. These calls run with
+     * {@link #maneuverApproximatorsLock} released. A call already in progress may finish after a newer suspension
+     * was requested; the enclosing {@link #reconcileCacheSuspension()} invocation then applies that suspension
+     * before finishing.
      */
     private void resumeComponentCaches(final long generation) {
         shortTimeWindCache.clearCache();
