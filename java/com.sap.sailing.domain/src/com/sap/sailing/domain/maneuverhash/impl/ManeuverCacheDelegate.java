@@ -129,6 +129,13 @@ public class ManeuverCacheDelegate implements SerializableManeuverCache {
         if (useDbLoad) {
             cacheToUse = new ManeuversFromDatabase(loadedManeuvers);
         } else {
+            // Finish the lifecycle change on the caller's thread. A background resume could run after a newer
+            // suspension and undo it, even when the race serializes its calls to this delegate. Only computation
+            // and persistence are deferred to the worker below.
+            if (!cacheToUse.canBeUpdated()) {
+                cacheToUse = createUpdatableManeuverCache();
+            }
+            cacheToUse.resume();
             new Thread(this::computeAndStore, "Waiting for maneuvers for "+race.getName()+" after having resumed to store the results in registry")
                     .start();
         }
@@ -212,10 +219,6 @@ public class ManeuverCacheDelegate implements SerializableManeuverCache {
      */
     private void computeAndStore() {
         logger.info("Maneuver fingerprints do not match for race "+race.getRaceIdentifier()+"; NOT loading from DB");
-        if (!cacheToUse.canBeUpdated()) {
-            cacheToUse = createUpdatableManeuverCache();
-        }
-        cacheToUse.resume();
         if (maneuverRaceFingerprintRegistry != null) {
             // First blocking pass: let the detector complete its initial run. This is what emits
             // ManeuverSpots to the wind estimator via newManeuverSpotsDetected. Spots get typed
