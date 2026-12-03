@@ -30,6 +30,7 @@ import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Batch;
 import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Counter;
 import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Snapshot;
 import com.sap.sailing.domain.racelogtracking.impl.SmartphoneImeiIdentifierImpl;
+import com.sap.sailing.domain.racelogtracking.impl.fixtracker.RegattaLogDeviceMappings.MarkCandidatesForDevice;
 import com.sap.sailing.domain.tracking.DynamicTrackedRace;
 import com.sap.sailing.domain.tracking.impl.DynamicGPSFixTrackImpl;
 import com.sap.sse.common.TimePoint;
@@ -37,7 +38,7 @@ import com.sap.sse.common.impl.DegreePosition;
 
 public class OutOfRangeFixFilterTest {
     private final DynamicTrackedRace race = mock(DynamicTrackedRace.class);
-    private final RegattaLogDeviceMappings<?> mappings = mock(RegattaLogDeviceMappings.class);
+    private final RegattaLogDeviceMappings<?>.MarkCandidatesForDevice markCandidates = mock(MarkCandidatesForDevice.class);
     private final DeviceIdentifier device = new SmartphoneImeiIdentifierImpl("Historical device");
     private final Mark mark = new MarkImpl("Mark");
     private final DynamicGPSFixTrackImpl<Mark> track = spy(new DynamicGPSFixTrackImpl<>(mark,
@@ -49,12 +50,12 @@ public class OutOfRangeFixFilterTest {
         when(race.getStartOfTracking()).thenReturn(time(/* millis */ 100000));
         when(race.getEndOfTracking()).thenReturn(time(/* millis */ 200000));
         when(race.getTrack(mark)).thenReturn(track);
-        when(mappings.getMarksForDevice(device)).thenReturn(Collections.singleton(mark));
+        when(markCandidates.getMarks()).thenReturn(Collections.singleton(mark));
     }
 
     @Test
     public void boatOnlyDevicesRejectBeforeAndAfterRace() {
-        when(mappings.getMarksForDevice(device)).thenReturn(Collections.emptySet());
+        when(markCandidates.getMarks()).thenReturn(Collections.emptySet());
         assertTrue(rejects(/* millis */ 99999));
         assertTrue(rejects(/* millis */ 200001));
         verify(race, never()).getTrack(mark);
@@ -64,7 +65,7 @@ public class OutOfRangeFixFilterTest {
     public void trackingBoundsAreInclusiveAndOpenEndedRacesStayOpen() {
         assertFalse(rejects(/* millis */ 100000));
         assertFalse(rejects(/* millis */ 200000));
-        verify(mappings, never()).getMarksForDevice(device);
+        verify(markCandidates, never()).getMarks();
         when(race.getEndOfTracking()).thenReturn(/* value */ null);
         assertFalse(rejects(/* millis */ 900000));
     }
@@ -84,10 +85,10 @@ public class OutOfRangeFixFilterTest {
             final Snapshot before = FixIngestionMetrics.snapshot();
             final Batch metrics = FixIngestionMetrics.startBatch();
             track.addGPSFix(fix(/* millis */ 150000, /* latitude */ 54));
-            assertTrue(filter.canReject(device, time(/* millis */ 900000), mappings, metrics));
+            assertTrue(filter.canReject(time(/* millis */ 900000), markCandidates, metrics));
             clearInvocations((Object) track);
             for (int i = 0; i < 5000; i++) {
-                assertTrue(filter.canReject(device, time(900001 + i), mappings, metrics));
+                assertTrue(filter.canReject(time(900001 + i), markCandidates, metrics));
             }
             metrics.finish("Historical race", device, /* completed */ true);
             verify(track, never()).lockForRead();
@@ -184,7 +185,7 @@ public class OutOfRangeFixFilterTest {
         track.addGPSFix(fix(/* millis */ 150000, /* latitude */ 54));
         assertTrue(rejects(/* millis */ 900000));
         final Mark otherMark = new MarkImpl("Other mark");
-        when(mappings.getMarksForDevice(device)).thenReturn(new HashSet<>(Arrays.asList(mark, otherMark)));
+        when(markCandidates.getMarks()).thenReturn(new HashSet<>(Arrays.asList(mark, otherMark)));
         assertFalse(rejects(/* millis */ 900000));
         final DynamicGPSFixTrackImpl<Mark> otherTrack = new DynamicGPSFixTrackImpl<>(otherMark,
                 /* millisecondsOverWhichToAverage */ 10000);
@@ -194,7 +195,7 @@ public class OutOfRangeFixFilterTest {
     }
 
     private boolean rejects(final long millis) {
-        return filter.canReject(device, time(millis), mappings);
+        return filter.canReject(time(millis), markCandidates, /* metrics */ null);
     }
 
     private GPSFix fix(final long millis, final double latitude) {

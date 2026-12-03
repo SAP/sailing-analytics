@@ -249,6 +249,8 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
             boolean completed = false;
             try {
                 if (!preemptiveStopRequested.get() && trackedRace.getStartOfTracking() != null) {
+                    final RegattaLogDeviceMappings<?>.MarkCandidatesForDevice markCandidates =
+                            deviceMappings.createMarkCandidatesForDevice(device);
                     for (final Timed fix : fixes) {
                         if (metrics != null) {
                             metrics.increment(Counter.CONSIDERED_FIXES);
@@ -258,7 +260,7 @@ public class FixLoaderAndTracker implements TrackingDataLoader {
                         }
                         final TimePoint timePoint = fix.getTimePoint();
                         // Live-delay requests also report mapped marks whose fix will not be inserted.
-                        if (returnLiveDelay || !outOfRangeFixFilter.canReject(device, timePoint, deviceMappings, metrics)) {
+                        if (returnLiveDelay || !outOfRangeFixFilter.canReject(timePoint, markCandidates, metrics)) {
                             deviceMappings.forEachMappingOfDeviceIncludingTimePoint(device, timePoint, metrics,
                                     new Consumer<DeviceMappingWithRegattaLogEvent<WithID>>() {
                                 @Override

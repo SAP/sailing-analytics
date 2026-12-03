@@ -17,8 +17,15 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -132,10 +139,147 @@ public class FixLoaderOutOfRangeTest {
         map(mark);
         race.getOrCreateTrack(mark).addGPSFix(fix(/* millis */ 150000, /* latitude */ 54));
         final long lookups = deviceMappingLookupCount();
-        listeners.get(device).fixesReceived(device, Collections.nCopies(/* n */ 5000, fix(/* millis */ 900000, /* latitude */ 54)),
+        final CountingDeviceIdentifier incomingDevice = new CountingDeviceIdentifier("Reused device", /* firstHashAction */ null);
+        listeners.get(device).fixesReceived(incomingDevice,
+                Collections.nCopies(/* n */ 5000, fix(/* millis */ 900000, /* latitude */ 54)),
                 /* returnManeuverChanges */ false, /* returnLiveDelay */ false);
+        assertEquals(/* expected */ 1, incomingDevice.hashCalls.get());
         assertEquals(lookups, deviceMappingLookupCount());
         assertNull(race.getTrack(mark).getFirstRawFixAtOrAfter(time(/* millis */ 900000)));
+    }
+
+    @Test
+    public void boatOnlyBatchReusesEmptyCandidateSetInNonemptySnapshot() throws Exception {
+        map(secondMark, new SmartphoneImeiIdentifierImpl("Other device"));
+        log.add(new RegattaLogDeviceBoatMappingEventImpl(TimePoint.now(), author, mock(Boat.class), device,
+                TimePoint.BeginningOfTime, TimePoint.EndOfTime));
+        race.waitForLoadingToFinish();
+        final CountingDeviceIdentifier incomingDevice = new CountingDeviceIdentifier("Reused device", /* firstHashAction */ null);
+        final Snapshot before = FixIngestionMetrics.snapshot();
+        listeners.get(device).fixesReceived(incomingDevice,
+                Collections.nCopies(/* n */ 5000, fix(/* millis */ 900000, /* latitude */ 54)),
+                /* returnManeuverChanges */ false, /* returnLiveDelay */ false);
+        assertEquals(/* expected */ 1, incomingDevice.hashCalls.get());
+        final Snapshot counts = FixIngestionMetrics.snapshot().since(before);
+        assertEquals(/* expected */ 5000, counts.get(Counter.CONSIDERED_FIXES));
+        assertEquals(/* expected */ 5000, counts.get(Counter.REJECTED_NO_MARK_MAPPING));
+        assertEquals(/* expected */ 0, counts.get(Counter.DEVICE_MAPPING_LOOKUPS));
+    }
+
+    @Test
+    public void lazyCandidateResolverRefreshesAfterSameDeviceAdditionsAndRevocations() throws Exception {
+        map(secondMark, new SmartphoneImeiIdentifierImpl("Other device"));
+        final CountingDeviceIdentifier incomingDevice = new CountingDeviceIdentifier("Reused device", /* firstHashAction */ null);
+        final RegattaLogDeviceMappings<?>.MarkCandidatesForDevice candidates =
+                mappings().createMarkCandidatesForDevice(incomingDevice);
+        assertEquals(/* expected */ 0, incomingDevice.hashCalls.get());
+        assertTrue(candidates.getMarks().isEmpty());
+        assertTrue(candidates.getMarks().isEmpty());
+        assertEquals(/* expected */ 1, incomingDevice.hashCalls.get());
+        final RegattaLogDeviceMarkMappingEvent firstMapping = map(mark);
+        assertEquals(Collections.singleton(mark), candidates.getMarks());
+        assertEquals(/* expected */ 2, incomingDevice.hashCalls.get());
+        final RegattaLogDeviceMarkMappingEvent secondMapping = map(secondMark);
+        assertEquals(/* expected */ 2, candidates.getMarks().size());
+        assertEquals(/* expected */ 3, incomingDevice.hashCalls.get());
+        log.add(new RegattaLogRevokeEventImpl(author, firstMapping, "First mark removed"));
+        assertEquals(Collections.singleton(secondMark), candidates.getMarks());
+        assertEquals(/* expected */ 4, incomingDevice.hashCalls.get());
+        log.add(new RegattaLogRevokeEventImpl(author, secondMapping, "Second mark removed"));
+        assertTrue(candidates.getMarks().isEmpty());
+        assertEquals(/* expected */ 5, incomingDevice.hashCalls.get());
+    }
+
+    @Test
+    public void concurrentMarkAdditionIsObservedWithinOneListenerBatch() throws Exception {
+        log.add(new RegattaLogDeviceBoatMappingEventImpl(TimePoint.now(), author, mock(Boat.class), device,
+                TimePoint.BeginningOfTime, TimePoint.EndOfTime));
+        race.waitForLoadingToFinish();
+        final CountDownLatch firstFixProcessed = new CountDownLatch(/* count */ 1);
+        final CountDownLatch mappingAdded = new CountDownLatch(/* count */ 1);
+        final Timed secondFix = mock(GPSFix.class);
+        when(secondFix.getTimePoint()).thenAnswer(invocation -> {
+            firstFixProcessed.countDown();
+            await(mappingAdded);
+            return time(/* millis */ 900001);
+        });
+        when(((GPSFix) secondFix).getPosition()).thenReturn(new DegreePosition(/* latDeg */ 54, /* lngDeg */ 10));
+        final ExecutorService executor = Executors.newSingleThreadExecutor();
+        final Snapshot before = FixIngestionMetrics.snapshot();
+        try {
+            final Future<?> delivery = executor.submit(() -> listeners.get(device).fixesReceived(device,
+                    Arrays.asList(fix(/* millis */ 900000, /* latitude */ 54), secondFix),
+                    /* returnManeuverChanges */ false, /* returnLiveDelay */ false));
+            await(firstFixProcessed);
+            map(mark);
+            mappingAdded.countDown();
+            delivery.get(/* timeout */ 5, TimeUnit.SECONDS);
+            assertEquals(time(/* millis */ 900001), race.getTrack(mark).getLastRawFix().getTimePoint());
+            final Snapshot counts = FixIngestionMetrics.snapshot().since(before);
+            assertEquals(/* expected */ 2, counts.get(Counter.CONSIDERED_FIXES));
+            assertEquals(/* expected */ 1, counts.get(Counter.REJECTED_NO_MARK_MAPPING));
+            assertEquals(/* expected */ 1, counts.get(Counter.DEVICE_MAPPING_LOOKUPS));
+            assertEquals(/* expected */ 1, counts.get(Counter.MARK_FALLBACKS));
+        } finally {
+            mappingAdded.countDown();
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(/* timeout */ 5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    public void publicationDuringHashQueryIsObservedOnNextCandidateCheck() throws Exception {
+        map(secondMark, new SmartphoneImeiIdentifierImpl("Other device"));
+        final CountDownLatch hashQueryEntered = new CountDownLatch(/* count */ 1);
+        final CountDownLatch mappingAdded = new CountDownLatch(/* count */ 1);
+        final CountingDeviceIdentifier incomingDevice = new CountingDeviceIdentifier("Reused device", () -> {
+            hashQueryEntered.countDown();
+            await(mappingAdded);
+        });
+        final ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            final Future<List<Set<Mark>>> observed = executor.submit(() -> {
+                final RegattaLogDeviceMappings<?>.MarkCandidatesForDevice candidates =
+                        mappings().createMarkCandidatesForDevice(incomingDevice);
+                return Arrays.asList(candidates.getMarks(), candidates.getMarks());
+            });
+            await(hashQueryEntered);
+            map(mark);
+            mappingAdded.countDown();
+            final List<Set<Mark>> sets = observed.get(/* timeout */ 5, TimeUnit.SECONDS);
+            assertTrue(sets.get(/* index */ 0).isEmpty());
+            assertEquals(Collections.singleton(mark), sets.get(/* index */ 1));
+            assertEquals(/* expected */ 2, incomingDevice.hashCalls.get());
+        } finally {
+            mappingAdded.countDown();
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(/* timeout */ 5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    public void reentrantBatchForAnotherDeviceKeepsOuterCandidatesIndependent() throws Exception {
+        final DeviceIdentifier markDevice = new SmartphoneImeiIdentifierImpl("Other device");
+        map(mark, markDevice);
+        log.add(new RegattaLogDeviceBoatMappingEventImpl(TimePoint.now(), author, mock(Boat.class), device,
+                TimePoint.BeginningOfTime, TimePoint.EndOfTime));
+        race.waitForLoadingToFinish();
+        final Timed secondFix = mock(Timed.class);
+        when(secondFix.getTimePoint()).thenAnswer(invocation -> {
+            listeners.get(markDevice).fixesReceived(markDevice,
+                    Collections.singleton(fix(/* millis */ 900000, /* latitude */ 54)),
+                    /* returnManeuverChanges */ false, /* returnLiveDelay */ false);
+            return time(/* millis */ 900001);
+        });
+        final Snapshot before = FixIngestionMetrics.snapshot();
+        listeners.get(device).fixesReceived(device, Arrays.asList(fix(/* millis */ 900000, /* latitude */ 54), secondFix),
+                /* returnManeuverChanges */ false, /* returnLiveDelay */ false);
+        final Snapshot counts = FixIngestionMetrics.snapshot().since(before);
+        assertEquals(/* expected */ 2, counts.get(Counter.BATCHES));
+        assertEquals(/* expected */ 3, counts.get(Counter.CONSIDERED_FIXES));
+        assertEquals(/* expected */ 2, counts.get(Counter.REJECTED_NO_MARK_MAPPING));
+        assertEquals(/* expected */ 1, counts.get(Counter.DEVICE_MAPPING_LOOKUPS));
+        assertEquals(time(/* millis */ 900000), race.getTrack(mark).getLastRawFix().getTimePoint());
     }
 
     @Test
@@ -297,8 +441,12 @@ public class FixLoaderOutOfRangeTest {
     }
 
     private RegattaLogDeviceMarkMappingEvent map(final Mark target) throws InterruptedException {
+        return map(target, device);
+    }
+
+    private RegattaLogDeviceMarkMappingEvent map(final Mark target, final DeviceIdentifier mappedDevice) throws InterruptedException {
         final RegattaLogDeviceMarkMappingEvent event = new RegattaLogDeviceMarkMappingEventImpl(TimePoint.now(), author,
-                target, device, TimePoint.BeginningOfTime, TimePoint.EndOfTime);
+                target, mappedDevice, TimePoint.BeginningOfTime, TimePoint.EndOfTime);
         log.add(event);
         race.waitForLoadingToFinish();
         return event;
@@ -321,6 +469,35 @@ public class FixLoaderOutOfRangeTest {
         final Field field = FixLoaderAndTracker.class.getDeclaredField("deviceMappings");
         field.setAccessible(true);
         return (RegattaLogDeviceMappings<?>) field.get(loader);
+    }
+
+    /** Allows assertions on actual device hashing without exposing the production snapshot map. */
+    private static class CountingDeviceIdentifier extends SmartphoneImeiIdentifierImpl {
+        private static final long serialVersionUID = 8870855442919373596L;
+        private final AtomicInteger hashCalls = new AtomicInteger();
+        private final transient Runnable firstHashAction;
+
+        private CountingDeviceIdentifier(final String imei, final Runnable firstHashAction) {
+            super(imei);
+            this.firstHashAction = firstHashAction;
+        }
+
+        @Override
+        public int hashCode() {
+            if (hashCalls.incrementAndGet() == 1 && firstHashAction != null) {
+                firstHashAction.run();
+            }
+            return super.hashCode();
+        }
+    }
+
+    private static void await(final CountDownLatch latch) {
+        try {
+            assertTrue(latch.await(/* timeout */ 5, TimeUnit.SECONDS));
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
+        }
     }
 
     private long deviceMappingLookupCount() {

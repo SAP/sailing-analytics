@@ -177,6 +177,63 @@ public abstract class RegattaLogDeviceMappings<ItemT extends WithID> {
         return marksByDevice.getOrDefault(device, Collections.emptySet());
     }
 
+    /**
+     * Creates a lazy candidate-mark resolver for one invocation of the fix listener. All fixes in that invocation
+     * belong to the same device, so their candidate marks can be reused until a new device mapping snapshot is
+     * published. Creating the resolver performs no hash query; in-range fixes and live-delay requests need not
+     * resolve candidate marks at all. The listener passes the same resolver to
+     * {@link OutOfRangeFixFilter#canReject(TimePoint, MarkCandidatesForDevice, Batch)} for each fix that needs filtering
+     * in that invocation.
+     *
+     * @param device
+     *            the device shared by the receiving listener invocation
+     * @return a resolver owned exclusively by that invocation, including when other invocations overlap or reenter
+     */
+    MarkCandidatesForDevice createMarkCandidatesForDevice(final DeviceIdentifier device) {
+        return new MarkCandidatesForDevice(device);
+    }
+
+    /**
+     * Reuses the potentially mapped marks for one device while processing a batch of fixes. A historical race can
+     * receive thousands of irrelevant fixes from the same device in a single listener invocation. Repeating the
+     * hash query in {@link RegattaLogDeviceMappings#getMarksForDevice(DeviceIdentifier)} for every fix would perform
+     * identical work until the device mappings change.
+     * <p>
+     * Each {@link #getMarks()} call reads the enclosing mappings' published immutable snapshot and compares its
+     * identity with the last snapshot used by this resolver. Only a different snapshot requires another hash query.
+     * This also refreshes an initially empty result when a mark mapping is added midway through a batch, even if the
+     * device remains subscribed throughout. The snapshot map itself stays private to {@link RegattaLogDeviceMappings}.
+     * <p>
+     * The mutable cached reference and set are confined to one listener invocation, not shared between threads or
+     * reentrant invocations. No device mapping or track lock is acquired here. As with an uncached candidate query,
+     * the returned set describes the snapshot observed by this call; it does not prevent a later mapping change.
+     */
+    class MarkCandidatesForDevice {
+        private final DeviceIdentifier device;
+        private Map<DeviceIdentifier, Set<Mark>> snapshot;
+        private Set<Mark> marks;
+
+        private MarkCandidatesForDevice(final DeviceIdentifier device) {
+            this.device = device;
+        }
+
+        /**
+         * Returns all candidate marks, regardless of device mapping time ranges. An empty set includes boat-only
+         * devices. Both the cached set and its freshness token come from the same snapshot read, so a rebuild during
+         * the hash query is detected by the next call rather than associating an older set with a newer snapshot.
+         *
+         * @return the immutable candidate set from the snapshot observed by this call
+         */
+        Set<Mark> getMarks() {
+            final Map<DeviceIdentifier, Set<Mark>> publishedSnapshot = marksByDevice;
+            if (snapshot != publishedSnapshot) {
+                marks = publishedSnapshot.getOrDefault(device, Collections.emptySet());
+                snapshot = publishedSnapshot;
+            }
+            return marks;
+        }
+    }
+
     private void addRegattaLogUnlocked(RegattaLog log) {
         log.addListener(regattaLogEventVisitor);
         knownRegattaLogs.add(log);

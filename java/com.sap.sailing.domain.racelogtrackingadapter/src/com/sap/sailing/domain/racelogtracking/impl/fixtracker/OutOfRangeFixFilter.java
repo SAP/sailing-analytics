@@ -12,6 +12,7 @@ import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Batch;
 import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Counter;
 import com.sap.sailing.domain.racelog.tracking.FixReceivedListener;
 import com.sap.sailing.domain.racelog.tracking.SensorFixStore;
+import com.sap.sailing.domain.racelogtracking.impl.fixtracker.RegattaLogDeviceMappings.MarkCandidatesForDevice;
 import com.sap.sailing.domain.tracking.DynamicTrackedRace;
 import com.sap.sailing.domain.tracking.GPSFixTrack;
 import com.sap.sse.common.TimePoint;
@@ -41,11 +42,13 @@ import com.sap.sse.common.TimePoint;
  * the recorded value. Rejecting every fix outside the tracking interval would break these behaviors.
  * <p>
  * To preserve those rules without repeating the full device mapping lookup for each arrival,
- * {@link #canReject(DeviceIdentifier, TimePoint, RegattaLogDeviceMappings)} first checks whether the timestamp is
+ * {@link #canReject(TimePoint, MarkCandidatesForDevice, Batch)} first checks whether the timestamp is
  * outside the race's tracking interval. It then uses
- * {@link RegattaLogDeviceMappings#getMarksForDevice(DeviceIdentifier)} to obtain all marks to which the device could be
- * mapped, irrespective of the device mappings' time ranges. If there are no such marks, the out-of-range fix can be
- * rejected immediately. Otherwise, rejection requires both of the following conditions for <em>every</em> potentially
+ * {@link MarkCandidatesForDevice#getMarks()} to obtain all marks to which the device could be mapped, irrespective of
+ * the device mappings' time ranges. The listener owns one resolver per invocation, avoiding repeated device hash
+ * queries while still observing newly published device mapping snapshots during that invocation. If there are no such
+ * marks, the out-of-range fix can be rejected immediately. Otherwise, rejection requires both of the following
+ * conditions for <em>every</em> potentially
  * affected mark:
  * <ul>
  * <li>The mark's track already contains a usable fix within the race's tracking interval, so it does not depend on the
@@ -79,27 +82,27 @@ class OutOfRangeFixFilter {
     }
 
     /**
-     * Determines whether the receiving race can skip ordinary processing of a fix from {@code device} at
+     * Determines whether the receiving race can skip ordinary processing of a fix from the resolver's device at
      * {@code timePoint}, while preserving the mark-position fallback and replacement rules described above. Neither the
      * fix nor any track is modified by this check.
+     * <p>
+     * For each invocation of the fix listener, obtain the resolver by calling
+     * {@link RegattaLogDeviceMappings#createMarkCandidatesForDevice(DeviceIdentifier)} on the receiving
+     * {@link FixLoaderAndTracker}'s {@code deviceMappings}, using the device supplied to that invocation. Reuse this
+     * resolver for all fixes in that invocation, but never share it with overlapping or reentrant invocations.
      *
-     * @param device
-     *            the device that supplied the fix
      * @param timePoint
      *            the fix's timestamp, not the time at which it arrived
-     * @param mappings
-     *            the receiving race's device mappings, used to identify every potentially affected mark
+     * @param markCandidates
+     *            the invocation-owned resolver for this device and the receiving race's device mappings; its cached
+     *            candidate set is refreshed when a new device mapping snapshot is observed
+     * @param metrics
+     *            the invocation's counters, or {@code null} when diagnostics are disabled
      * @return {@code true} if the fix can be discarded for this race; {@code false} if the caller must perform the
      *         ordinary time-dependent device mapping lookup and apply the track-specific acceptance rules
      */
-    boolean canReject(final DeviceIdentifier device, final TimePoint timePoint,
-            final RegattaLogDeviceMappings<?> mappings) {
-        return canReject(device, timePoint, mappings, /* metrics */ null);
-    }
-
-    /** Counts decisions without extra device mapping lookups or track queries when diagnostics are enabled. */
-    boolean canReject(final DeviceIdentifier device, final TimePoint timePoint,
-            final RegattaLogDeviceMappings<?> mappings, final Batch metrics) {
+    boolean canReject(final TimePoint timePoint, final RegattaLogDeviceMappings<?>.MarkCandidatesForDevice markCandidates,
+            final Batch metrics) {
         final TimePoint startOfTracking = race.getStartOfTracking();
         final TimePoint endOfTracking = race.getEndOfTracking();
         // Chronological archive imports usually deliver newer fixes to already-loaded historical races.
@@ -107,7 +110,7 @@ class OutOfRangeFixFilter {
         boolean result = startOfTracking != null && (endOfTracking != null && timePoint.after(endOfTracking)
                 || timePoint.before(startOfTracking));
         if (result) {
-            final Set<Mark> marks = mappings.getMarksForDevice(device);
+            final Set<Mark> marks = markCandidates.getMarks();
             for (final Mark mark : marks) {
                 // Missing tracks are not cached: creation by any connector becomes visible on the next lookup.
                 final GPSFixTrack<Mark, GPSFix> track = race.getTrack(mark);
