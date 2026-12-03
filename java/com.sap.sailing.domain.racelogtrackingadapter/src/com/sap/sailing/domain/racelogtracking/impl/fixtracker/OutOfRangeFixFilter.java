@@ -2,11 +2,14 @@ package com.sap.sailing.domain.racelogtracking.impl.fixtracker;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.sap.sailing.domain.base.Mark;
 import com.sap.sailing.domain.common.DeviceIdentifier;
 import com.sap.sailing.domain.common.tracking.GPSFix;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Batch;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Counter;
 import com.sap.sailing.domain.racelog.tracking.FixReceivedListener;
 import com.sap.sailing.domain.racelog.tracking.SensorFixStore;
 import com.sap.sailing.domain.tracking.DynamicTrackedRace;
@@ -91,28 +94,54 @@ class OutOfRangeFixFilter {
      */
     boolean canReject(final DeviceIdentifier device, final TimePoint timePoint,
             final RegattaLogDeviceMappings<?> mappings) {
-        final TimePoint start = race.getStartOfTracking();
-        final TimePoint end = race.getEndOfTracking();
-        boolean result = start != null && (timePoint.before(start) || end != null && timePoint.after(end));
+        return canReject(device, timePoint, mappings, /* metrics */ null);
+    }
+
+    /** Counts decisions without extra device mapping lookups or track queries when diagnostics are enabled. */
+    boolean canReject(final DeviceIdentifier device, final TimePoint timePoint,
+            final RegattaLogDeviceMappings<?> mappings, final Batch metrics) {
+        final TimePoint startOfTracking = race.getStartOfTracking();
+        final TimePoint endOfTracking = race.getEndOfTracking();
+        boolean result = startOfTracking != null && (timePoint.before(startOfTracking) || endOfTracking != null && timePoint.after(endOfTracking));
         if (result) {
-            for (final Mark mark : mappings.getMarksForDevice(device)) {
+            final Set<Mark> marks = mappings.getMarksForDevice(device);
+            for (final Mark mark : marks) {
                 // Missing tracks are not cached: creation by any connector becomes visible on the next lookup.
                 final GPSFixTrack<Mark, GPSFix> track = race.getTrack(mark);
                 if (track == null) {
                     result = false;
+                    if (metrics != null) {
+                        metrics.increment(Counter.MISSING_MARK_TRACKS);
+                    }
                 } else {
                     MarkTrackSummary summary = summaries.get(mark);
-                    if (summary == null || !summary.isUpToDate(track, start, end)) {
-                        summary = new MarkTrackSummary(track, start, end);
+                    if (summary == null || !summary.isUpToDate(track, startOfTracking, endOfTracking)) {
+                        if (metrics != null) {
+                            metrics.increment(summary == null ? Counter.SUMMARY_COLD_MISSES : Counter.SUMMARY_STALE_MISSES);
+                        }
+                        summary = new MarkTrackSummary(track, startOfTracking, endOfTracking);
                         summaries.put(mark, summary);
+                    } else if (metrics != null) {
+                        metrics.increment(Counter.SUMMARY_HITS);
                     }
                     // A concurrent write or validity-cache resumption conservatively takes the ordinary path.
-                    result = summary.isUpToDate(track, start, end) && summary.canReject(timePoint);
+                    final boolean isUpToDate = summary.isUpToDate(track, startOfTracking, endOfTracking);
+                    result = isUpToDate && summary.canReject(timePoint);
+                    if (metrics != null && !result) {
+                        metrics.increment(!isUpToDate ? Counter.SUMMARY_CHANGED_DURING_CHECK
+                                : !summary.hasInRangeFix ? Counter.NO_USABLE_IN_RANGE_FIX : Counter.WITHIN_RETAINED_BOUNDS);
+                    }
                 }
                 if (!result) {
                     break;
                 }
             }
+            if (metrics != null) {
+                metrics.increment(result ? marks.isEmpty() ? Counter.REJECTED_NO_MARK_MAPPING : Counter.REJECTED_MARK_SUMMARY
+                        : Counter.MARK_FALLBACKS);
+            }
+        } else if (metrics != null) {
+            metrics.increment(Counter.IN_RANGE_OR_UNKNOWN_START);
         }
         return result;
     }

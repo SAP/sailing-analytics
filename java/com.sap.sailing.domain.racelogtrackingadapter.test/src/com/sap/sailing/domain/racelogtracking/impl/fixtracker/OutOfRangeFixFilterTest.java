@@ -1,5 +1,6 @@
 package com.sap.sailing.domain.racelogtracking.impl.fixtracker;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,6 +14,8 @@ import static org.mockito.Mockito.when;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,10 @@ import com.sap.sailing.domain.base.impl.MarkImpl;
 import com.sap.sailing.domain.common.DeviceIdentifier;
 import com.sap.sailing.domain.common.tracking.GPSFix;
 import com.sap.sailing.domain.common.tracking.impl.GPSFixImpl;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Batch;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Counter;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Snapshot;
 import com.sap.sailing.domain.racelogtracking.impl.SmartphoneImeiIdentifierImpl;
 import com.sap.sailing.domain.tracking.DynamicTrackedRace;
 import com.sap.sailing.domain.tracking.impl.DynamicGPSFixTrackImpl;
@@ -70,13 +77,27 @@ public class OutOfRangeFixFilterTest {
 
     @Test
     public void prepopulatedTrackRejectsWithoutLockingOnCacheHits() {
-        track.addGPSFix(fix(/* millis */ 150000, /* latitude */ 54));
-        assertTrue(rejects(/* millis */ 900000));
-        clearInvocations((Object) track);
-        for (int i = 0; i < 5000; i++) {
-            assertTrue(rejects(900001 + i));
+        final Logger metricsLogger = Logger.getLogger(FixIngestionMetrics.class.getName());
+        final Level previousLevel = metricsLogger.getLevel();
+        metricsLogger.setLevel(Level.FINER);
+        try {
+            final Snapshot before = FixIngestionMetrics.snapshot();
+            final Batch metrics = FixIngestionMetrics.startBatch();
+            track.addGPSFix(fix(/* millis */ 150000, /* latitude */ 54));
+            assertTrue(filter.canReject(device, time(/* millis */ 900000), mappings, metrics));
+            clearInvocations((Object) track);
+            for (int i = 0; i < 5000; i++) {
+                assertTrue(filter.canReject(device, time(900001 + i), mappings, metrics));
+            }
+            metrics.finish("Historical race", device, /* completed */ true);
+            verify(track, never()).lockForRead();
+            final Snapshot counts = FixIngestionMetrics.snapshot().since(before);
+            assertEquals(/* expected */ 5000, counts.get(Counter.SUMMARY_HITS));
+            assertEquals(/* expected */ 1, counts.get(Counter.SUMMARY_COLD_MISSES));
+            assertEquals(/* expected */ 5001, counts.get(Counter.REJECTED_MARK_SUMMARY));
+        } finally {
+            metricsLogger.setLevel(previousLevel);
         }
-        verify(track, never()).lockForRead();
     }
 
     @Test

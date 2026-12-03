@@ -28,6 +28,8 @@ import com.sap.sailing.domain.abstractlog.regatta.tracking.analyzing.impl.Regatt
 import com.sap.sailing.domain.base.Mark;
 import com.sap.sailing.domain.common.DeviceIdentifier;
 import com.sap.sailing.domain.common.racelog.tracking.DoesNotHaveRegattaLogException;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Batch;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Counter;
 import com.sap.sailing.domain.racelogtracking.DeviceMapping;
 import com.sap.sailing.domain.racelogtracking.DeviceMappingWithRegattaLogEvent;
 import com.sap.sailing.domain.tracking.DynamicTrack;
@@ -103,9 +105,6 @@ public abstract class RegattaLogDeviceMappings<ItemT extends WithID> {
      * will most likely be obsolete.
      */
     private Runnable cacheUpdateJob;
-    
-    private int cacheHits;
-    private int cacheMisses;
     
     private final RegattaLogEventVisitor regattaLogEventVisitor = new BaseRegattaLogEventVisitor() {
         @Override
@@ -215,21 +214,34 @@ public abstract class RegattaLogDeviceMappings<ItemT extends WithID> {
      *            the callback to call for every known mapping of the given {@link DeviceIdentifier} that includes the
      *            given {@link TimePoint}.
      */
-    public void forEachMappingOfDeviceIncludingTimePoint(DeviceIdentifier device, TimePoint timePoint,
-            Consumer<DeviceMappingWithRegattaLogEvent<ItemT>> callback) {
+    public void forEachMappingOfDeviceIncludingTimePoint(final DeviceIdentifier device, final TimePoint timePoint,
+            final Consumer<DeviceMappingWithRegattaLogEvent<ItemT>> callback) {
+        forEachMappingOfDeviceIncludingTimePoint(device, timePoint, /* metrics */ null, callback);
+    }
+
+    /** Records cache outcomes in caller-owned counters without shared writes or diagnostic logging at FINE/FINER. */
+    void forEachMappingOfDeviceIncludingTimePoint(final DeviceIdentifier device, final TimePoint timePoint,
+            final Batch metrics, final Consumer<DeviceMappingWithRegattaLogEvent<ItemT>> callback) {
+        if (metrics != null) {
+            metrics.increment(Counter.DEVICE_MAPPING_LOOKUPS);
+        }
         LockUtil.executeWithReadLock(mappingsLock, () -> {
             final Pair<TimeRange, List<DeviceMappingWithRegattaLogEvent<ItemT>>> cachedTimeRangeForDevice = cachedMappings.get(device);
             if (cachedTimeRangeForDevice != null && cachedTimeRangeForDevice.getA().includes(timePoint)) {
-                cacheHits++;
-                logger.fine(() -> "Device mapping cache hit for mapper " + this + " for device " + device
+                if (metrics != null) {
+                    metrics.increment(Counter.DEVICE_MAPPING_CACHE_HITS);
+                }
+                logger.finest(() -> "Device mapping cache hit for mapper " + this + " for device " + device
                         + " and time point " + timePoint + ", included in cached range "
-                        + cachedTimeRangeForDevice.getA() + "; " + cacheHits + " hits, " + cacheMisses + " misses");
+                        + cachedTimeRangeForDevice.getA());
                 cachedTimeRangeForDevice.getB().forEach(mapping->callback.accept(mapping));
             } else {
                 final List<DeviceMappingWithRegattaLogEvent<ItemT>> mappingsForDevice = mappingsByDevice.get(device);
                 TimeRange timeRangeForCache = null;
                 final List<DeviceMappingWithRegattaLogEvent<ItemT>> deviceMappingsForCache = new LinkedList<>();
-                cacheMisses++;
+                if (metrics != null) {
+                    metrics.increment(Counter.DEVICE_MAPPING_CACHE_MISSES);
+                }
                 if (mappingsForDevice != null) {
                     for (final DeviceMappingWithRegattaLogEvent<ItemT> mapping : mappingsForDevice) {
                         if (mapping.getTimeRange().includes(timePoint)) {
@@ -244,9 +256,9 @@ public abstract class RegattaLogDeviceMappings<ItemT extends WithID> {
                     }
                 }
                 final TimeRange finalTimeRangeForCache = timeRangeForCache;
-                logger.fine(() -> "Device mapping cache miss for mapper " + this + " for device " + device
+                logger.finest(() -> "Device mapping cache miss for mapper " + this + " for device " + device
                         + " and time point " + timePoint + ", determined cachable range "
-                        + finalTimeRangeForCache + "; " + cacheHits + " hits, " + cacheMisses + " misses");
+                        + finalTimeRangeForCache);
                 if (timeRangeForCache != null) {
                     cacheUpdateJob = ()->cachedMappings.put(device, new Pair<>(finalTimeRangeForCache, deviceMappingsForCache));
                 }
@@ -255,11 +267,11 @@ public abstract class RegattaLogDeviceMappings<ItemT extends WithID> {
         if (cacheUpdateJob != null) {
             LockUtil.executeWithWriteLock(mappingsLock, ()->{
                 if (cacheUpdateJob != null) {
-                    logger.fine(()-> "Device mapping cache miss for mapper " + this + " performs cache update.");
+                    logger.finest(()-> "Device mapping cache miss for mapper " + this + " performs cache update.");
                     cacheUpdateJob.run();
                     cacheUpdateJob = null;
                 } else {
-                    logger.fine(() -> "Device mapping cache miss for mapper " + this
+                    logger.finest(() -> "Device mapping cache miss for mapper " + this
                             + " does not update the cache because the mappings were updated in between");
                 }
             });

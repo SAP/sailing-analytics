@@ -4,17 +4,25 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +54,9 @@ import com.sap.sailing.domain.common.tracking.GPSFix;
 import com.sap.sailing.domain.common.tracking.impl.GPSFixImpl;
 import com.sap.sailing.domain.racelog.RaceLogAndTrackedRaceResolver;
 import com.sap.sailing.domain.racelog.impl.EmptyRaceLogStore;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Counter;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Snapshot;
 import com.sap.sailing.domain.racelog.tracking.FixReceivedListener;
 import com.sap.sailing.domain.racelog.tracking.SensorFixStore;
 import com.sap.sailing.domain.racelogsensortracking.SensorFixMapperFactory;
@@ -59,6 +70,7 @@ import com.sap.sse.common.TimePoint;
 import com.sap.sse.common.Timed;
 import com.sap.sse.common.Util;
 import com.sap.sse.common.impl.DegreePosition;
+import com.sap.sse.concurrent.NamedReentrantReadWriteLock;
 
 /** Exercises the actual store listener and RegattaLog mapping lifecycle without a database. */
 @Timeout(30)
@@ -72,9 +84,13 @@ public class FixLoaderOutOfRangeTest {
     private final Map<DeviceIdentifier, FixReceivedListener<Timed>> listeners = new ConcurrentHashMap<>();
     private DynamicTrackedRaceImpl race;
     private FixLoaderAndTracker loader;
+    private final Logger metricsLogger = Logger.getLogger(FixIngestionMetrics.class.getName());
+    private Level previousMetricsLevel;
 
     @BeforeEach
     public void setUp() throws Exception {
+        previousMetricsLevel = metricsLogger.getLevel();
+        metricsLogger.setLevel(Level.FINE);
         doAnswer(invocation -> {
             listeners.put(invocation.getArgument(/* index */ 1), invocation.getArgument(/* index */ 0));
             return null;
@@ -108,16 +124,17 @@ public class FixLoaderOutOfRangeTest {
             race.waitForLoadingToFinish();
             loader.stop(/* preemptive */ true, /* willBeRemoved */ false);
         }
+        metricsLogger.setLevel(previousMetricsLevel);
     }
 
     @Test
     public void populatedHistoricalMarksSkipMappingLookupForWholeBatch() throws Exception {
         map(mark);
         race.getOrCreateTrack(mark).addGPSFix(fix(/* millis */ 150000, /* latitude */ 54));
-        final int lookups = mappingLookupCount();
+        final long lookups = deviceMappingLookupCount();
         listeners.get(device).fixesReceived(device, Collections.nCopies(/* n */ 5000, fix(/* millis */ 900000, /* latitude */ 54)),
                 /* returnManeuverChanges */ false, /* returnLiveDelay */ false);
-        assertEquals(lookups, mappingLookupCount());
+        assertEquals(lookups, deviceMappingLookupCount());
         assertNull(race.getTrack(mark).getFirstRawFixAtOrAfter(time(/* millis */ 900000)));
     }
 
@@ -126,9 +143,9 @@ public class FixLoaderOutOfRangeTest {
         log.add(new RegattaLogDeviceBoatMappingEventImpl(TimePoint.now(), author, mock(Boat.class), device,
                 TimePoint.BeginningOfTime, TimePoint.EndOfTime));
         race.waitForLoadingToFinish();
-        final int lookups = mappingLookupCount();
+        final long lookups = deviceMappingLookupCount();
         receive(/* millis */ 50000, /* latitude */ 54);
-        assertEquals(lookups, mappingLookupCount());
+        assertEquals(lookups, deviceMappingLookupCount());
         assertTrue(mappings().getMarksForDevice(device).isEmpty());
         map(mark);
         assertEquals(Collections.singleton(mark), mappings().getMarksForDevice(device));
@@ -182,6 +199,103 @@ public class FixLoaderOutOfRangeTest {
                 /* returnManeuverChanges */ false, /* returnLiveDelay */ true)));
     }
 
+    @Test
+    public void metricsDistinguishAvoidedLookupsFromCacheReuseAndLiveDelayBypass() throws Exception {
+        log.add(new RegattaLogDeviceBoatMappingEventImpl(TimePoint.now(), author, mock(Boat.class), device,
+                TimePoint.BeginningOfTime, TimePoint.EndOfTime));
+        race.waitForLoadingToFinish();
+        final Snapshot before = FixIngestionMetrics.snapshot();
+        receive(/* millis */ 50000, /* latitude */ 54);
+        map(mark);
+        race.getOrCreateTrack(mark).addGPSFix(fix(/* millis */ 150000, /* latitude */ 54));
+        receive(/* millis */ 900000, /* latitude */ 54);
+        receive(/* millis */ 900001, /* latitude */ 54);
+        listeners.get(device).fixesReceived(device, Collections.singleton(fix(/* millis */ 900000, /* latitude */ 54)),
+                /* returnManeuverChanges */ false, /* returnLiveDelay */ true);
+        receive(/* millis */ 150000, /* latitude */ 53);
+        receive(/* millis */ 900002, /* latitude */ 54);
+        final Snapshot counts = FixIngestionMetrics.snapshot().since(before);
+        assertEquals(/* expected */ 6, counts.get(Counter.CONSIDERED_FIXES));
+        assertEquals(/* expected */ 1, counts.get(Counter.REJECTED_NO_MARK_MAPPING));
+        assertEquals(/* expected */ 3, counts.get(Counter.REJECTED_MARK_SUMMARY));
+        assertEquals(/* expected */ 2, counts.get(Counter.DEVICE_MAPPING_LOOKUPS));
+        assertEquals(/* expected */ 1, counts.get(Counter.LIVE_DELAY_BYPASSES));
+        assertEquals(/* expected */ 1, counts.get(Counter.SUMMARY_COLD_MISSES));
+        assertEquals(/* expected */ 1, counts.get(Counter.SUMMARY_HITS));
+        assertEquals(/* expected */ 1, counts.get(Counter.SUMMARY_STALE_MISSES));
+        assertEquals(/* expected */ 1, counts.get(Counter.DEVICE_MAPPING_CACHE_MISSES));
+        assertEquals(/* expected */ 1, counts.get(Counter.DEVICE_MAPPING_CACHE_HITS));
+        assertTrue(counts.toString().contains("baselineDeviceMappingLookups=6"));
+        assertNull(race.getTrack(mark).getFirstRawFixAtOrAfter(time(/* millis */ 900000)));
+    }
+
+    @Test
+    public void disabledMetricsDoNotAccumulateButStillRejectFixes() throws Exception {
+        map(mark);
+        race.getOrCreateTrack(mark).addGPSFix(fix(/* millis */ 150000, /* latitude */ 54));
+        final Snapshot before = FixIngestionMetrics.snapshot();
+        metricsLogger.setLevel(Level.INFO);
+        assertNull(FixIngestionMetrics.startBatch());
+        receive(/* millis */ 900000, /* latitude */ 54);
+        metricsLogger.setLevel(Level.FINE);
+        assertEquals(/* expected */ 0, FixIngestionMetrics.snapshot().since(before).get(Counter.BATCHES));
+        assertNull(race.getTrack(mark).getFirstRawFixAtOrAfter(time(/* millis */ 900000)));
+    }
+
+    @Test
+    public void failedBatchRetainsCompletedDecisions() throws Exception {
+        map(mark);
+        final Timed brokenFix = mock(Timed.class);
+        when(brokenFix.getTimePoint()).thenThrow(new IllegalStateException("Injected fix failure"));
+        final Snapshot before = FixIngestionMetrics.snapshot();
+        assertThrows(IllegalStateException.class, () -> listeners.get(device).fixesReceived(device,
+                Arrays.asList(fix(/* millis */ 150000, /* latitude */ 54), brokenFix),
+                /* returnManeuverChanges */ false, /* returnLiveDelay */ false));
+        final Snapshot counts = FixIngestionMetrics.snapshot().since(before);
+        assertEquals(/* expected */ 1, counts.get(Counter.BATCHES));
+        assertEquals(/* expected */ 1, counts.get(Counter.FAILED_BATCHES));
+        assertEquals(/* expected */ 2, counts.get(Counter.CONSIDERED_FIXES));
+        assertEquals(/* expected */ 1, counts.get(Counter.DEVICE_MAPPING_LOOKUPS));
+    }
+
+    @Test
+    public void finerBatchAndFineIntervalLogsRunOutsideDeviceMappingLocks() throws Exception {
+        map(mark);
+        final Field lockField = RegattaLogDeviceMappings.class.getDeclaredField("mappingsLock");
+        lockField.setAccessible(true);
+        final NamedReentrantReadWriteLock lock = (NamedReentrantReadWriteLock) lockField.get(mappings());
+        final List<String> messages = new ArrayList<>();
+        final Handler handler = new Handler() {
+            @Override
+            public void publish(final LogRecord record) {
+                assertEquals(/* expected */ 0, lock.getReadHoldCount());
+                assertFalse(lock.isWriteLockedByCurrentThread());
+                messages.add(record.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        metricsLogger.setLevel(Level.FINER);
+        metricsLogger.addHandler(handler);
+        try {
+            final Snapshot before = FixIngestionMetrics.snapshot();
+            receive(/* millis */ 150000, /* latitude */ 54);
+            FixIngestionMetrics.logSince(before, "import=test phase=sensor-stream");
+            assertTrue(messages.stream().anyMatch(message -> message.startsWith("Fix ingestion batch race=")
+                    && message.contains("DEVICE_MAPPING_LOOKUPS=1")));
+            assertTrue(messages.stream().anyMatch(message -> message.startsWith("Fix ingestion interval import=test")
+                    && message.contains("baselineDeviceMappingLookups=1")));
+        } finally {
+            metricsLogger.removeHandler(handler);
+        }
+    }
+
     private RegattaLogDeviceMarkMappingEvent map(final Mark target) throws InterruptedException {
         final RegattaLogDeviceMarkMappingEvent event = new RegattaLogDeviceMarkMappingEventImpl(TimePoint.now(), author,
                 target, device, TimePoint.BeginningOfTime, TimePoint.EndOfTime);
@@ -209,11 +323,7 @@ public class FixLoaderOutOfRangeTest {
         return (RegattaLogDeviceMappings<?>) field.get(loader);
     }
 
-    private int mappingLookupCount() throws Exception {
-        final Field hits = RegattaLogDeviceMappings.class.getDeclaredField("cacheHits");
-        final Field misses = RegattaLogDeviceMappings.class.getDeclaredField("cacheMisses");
-        hits.setAccessible(true);
-        misses.setAccessible(true);
-        return hits.getInt(mappings()) + misses.getInt(mappings());
+    private long deviceMappingLookupCount() {
+        return FixIngestionMetrics.snapshot().get(Counter.DEVICE_MAPPING_LOOKUPS);
     }
 }
