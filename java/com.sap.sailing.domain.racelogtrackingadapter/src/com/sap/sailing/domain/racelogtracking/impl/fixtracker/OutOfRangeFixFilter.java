@@ -102,7 +102,10 @@ class OutOfRangeFixFilter {
             final RegattaLogDeviceMappings<?> mappings, final Batch metrics) {
         final TimePoint startOfTracking = race.getStartOfTracking();
         final TimePoint endOfTracking = race.getEndOfTracking();
-        boolean result = startOfTracking != null && (timePoint.before(startOfTracking) || endOfTracking != null && timePoint.after(endOfTracking));
+        // Chronological archive imports usually deliver newer fixes to already-loaded historical races.
+        // That's why first checking for timePoint.after(endOfTracking) is more likely to shortcut evaluation:
+        boolean result = startOfTracking != null && (endOfTracking != null && timePoint.after(endOfTracking)
+                || timePoint.before(startOfTracking));
         if (result) {
             final Set<Mark> marks = mappings.getMarksForDevice(device);
             for (final Mark mark : marks) {
