@@ -1,6 +1,10 @@
 package com.sap.sailing.gwt.ui.leaderboard;
 
+import java.util.Map;
+
 import com.google.gwt.cell.client.Cell;
+import com.sap.sailing.domain.common.dto.CompetitorDTO;
+import com.sap.sailing.domain.common.dto.LeaderboardRowDTO;
 import com.sap.sse.common.SortingOrder;
 import com.sap.sse.gwt.client.celltable.AbstractSortableColumnWithMinMax;
 
@@ -23,12 +27,20 @@ public abstract class LeaderboardSortableColumnWithMinMax<T, C> extends Abstract
     }
     
     /**
-     * Based on the rows returned by the {@link DisplayedLeaderboardRowsProvider} instance passed to the
-     * constructor, updates the min/max values for this column.
+     * Updates the min/max values for this column based on the provided rows. Subclasses that display a
+     * min/max bar should override this method.
+     */
+    public void updateMinMax(final Map<CompetitorDTO, LeaderboardRowDTO> rowsToDisplay) {}
+
+    /**
+     * Fetches the rows to display from the {@link DisplayedLeaderboardRowsProvider} and delegates to
+     * {@link #updateMinMax(Map)}.
      */
     @Override
-    public void updateMinMax() {}
-    
+    public void updateMinMax() {
+        updateMinMax(displayedLeaderboardRowsProvider.getRowsToDisplay());
+    }
+
     /**
      * @return the leaderboard rows provider passed to the constructor
      */

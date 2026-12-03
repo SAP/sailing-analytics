@@ -13,6 +13,7 @@ import com.google.gwt.core.client.GWT;
 import com.google.gwt.safehtml.shared.SafeHtmlBuilder;
 import com.google.gwt.user.cellview.client.CellTable;
 import com.sap.sailing.domain.common.DetailType;
+import com.sap.sailing.domain.common.dto.CompetitorDTO;
 import com.sap.sailing.domain.common.dto.LeaderboardRowDTO;
 import com.sap.sailing.gwt.ui.client.StringMessages;
 import com.sap.sse.common.SortingOrder;
@@ -222,8 +223,13 @@ public abstract class ExpandableSortableColumn<C> extends LeaderboardSortableCol
                                         if (insertIndex != -1) {
                                             insertIndex++;
                                             // for expanding we filter by permissions in order to only show what the user is allowed to see
+                                            final Map<CompetitorDTO, LeaderboardRowDTO> rowsToDisplay = getLeaderboardPanel().getRowsToDisplay();
                                             for (AbstractSortableColumnWithMinMax<LeaderboardRowDTO, ?> column : getAllVisibleChildren()) {
-                                                column.updateMinMax();
+                                                if (column instanceof LeaderboardSortableColumnWithMinMax<?, ?>) {
+                                                    ((LeaderboardSortableColumnWithMinMax<?, ?>) column).updateMinMax(rowsToDisplay);
+                                                } else {
+                                                    column.updateMinMax();
+                                                }
                                                 if (table.getColumnIndex(column) < 0) {
                                                     getLeaderboardPanel().insertColumn(insertIndex++, column);
                                                 }
