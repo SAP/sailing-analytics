@@ -35,6 +35,8 @@ import com.sap.sailing.domain.masterdataimport.TopLevelMasterData;
 import com.sap.sailing.domain.masterdataimport.WindTrackMasterData;
 import com.sap.sailing.domain.persistence.MongoRaceLogStoreFactory;
 import com.sap.sailing.domain.racelog.RaceLogStore;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics;
+import com.sap.sailing.domain.racelog.tracking.FixIngestionMetrics.Snapshot;
 import com.sap.sailing.domain.racelog.tracking.SensorFixStore;
 import com.sap.sailing.domain.tracking.DummyTrackedRace;
 import com.sap.sailing.domain.tracking.WindTrack;
@@ -178,7 +180,13 @@ public class MasterDataImporter {
         // completion, rather than prematurely when the object-graph operation returns (see bug6227 and bug6322).
         final ClassLoader oldContextClassLoaderForStreamedData = Thread.currentThread().getContextClassLoader();
         Thread.currentThread().setContextClassLoader(racingEventService.getDeserializationClassLoader());
-        try {
+        // On repeated imports, races referenced by the imported leaderboards may already be loaded. Suspend those
+        // existing races before storing fixes invokes their sensor-store listeners; otherwise their track-fix
+        // approximators process the bulk updates synchronously. Races first created by applyMasterDataImportOperation()
+        // below do not exist at this point and need no suspension here: their ordinary LOADING-status cache suspension
+        // protects them while they subsequently load the imported fixes from storage.
+        try (final MasterDataImportCacheSuspension suspension = new MasterDataImportCacheSuspension(topLevelMasterData,
+                racingEventService)) {
             racingEventService.createOrUpdateDataImportProgressWithReplication(importOperationId, PROGRESS_TRANSFER_COMPLETED,
                     DataImportSubProgress.IMPORT_WIND_TRACKS, /* subProgressPct */ 0);
             logger.info("Reading wind tracks for import "+importOperationId);
@@ -316,48 +324,64 @@ public class MasterDataImporter {
      */
     private void importRaceLogTrackingGPSFixes(final ObjectInputStream objectInputStream, final UUID importOperationId,
             final int numberOfDeviceSections) throws IOException, ClassNotFoundException {
-        if (racingEventService.getMasterDescriptor() != null) {
-            throw new IllegalStateException(
-                    "Master data import from an ObjectInputStream reached a replica RacingEventService; such requests "
-                            + "must always be routed to the primary/master. The primary loads the tracked races with "
-                            + "their fixes and those transactions are replicated; a replica only ever receives the "
-                            + "stripped ImportMasterDataOperation, never the fix stream.");
-        } else {
-            final SensorFixStore store = racingEventService.getSensorFixStore();
-            int devicesDone = 0;
-            Object device = objectInputStream.readObject();
-            while (device != null) {
-                final DeviceIdentifier deviceIdentifier = (DeviceIdentifier) device;
-                logger.info("Importing fixes for device "+deviceIdentifier+" for import "+importOperationId+" ("+devicesDone+"/"+numberOfDeviceSections+")");
-                final Collection<Timed> fixesToAddAsBatch = new ArrayList<>(BATCH_SIZE_FOR_IMPORTING_FIXES);
-                Object fix = objectInputStream.readObject();
-                while (fix != null) {
-                    Timed fixToAdd = (Timed) fix;
-                    if (fixToAdd instanceof VeryCompactGPSFixMovingImpl) {
-                        final VeryCompactGPSFixMovingImpl gpsFix = (VeryCompactGPSFixMovingImpl) fixToAdd;
-                        fixToAdd = new GPSFixMovingImpl(gpsFix.getPosition(), fixToAdd.getTimePoint(), gpsFix.getSpeed(),
-                                gpsFix.getOptionalTrueHeading());
-                    } else if (fixToAdd instanceof VeryCompactGPSFixImpl) {
-                        final VeryCompactGPSFixImpl gpsFix = (VeryCompactGPSFixImpl) fixToAdd;
-                        fixToAdd = new GPSFixImpl(gpsFix.getPosition(), fixToAdd.getTimePoint());
+        final Snapshot metricsBefore = FixIngestionMetrics.snapshot();
+        final long startedNanos = metricsBefore == null ? 0 : System.nanoTime();
+        long streamedFixes = 0;
+        boolean streamCompleted = false;
+        try {
+            if (racingEventService.getMasterDescriptor() != null) {
+                throw new IllegalStateException(
+                        "Master data import from an ObjectInputStream reached a replica RacingEventService; such requests "
+                                + "must always be routed to the primary/master. The primary loads the tracked races with "
+                                + "their fixes and those transactions are replicated; a replica only ever receives the "
+                                + "stripped ImportMasterDataOperation, never the fix stream.");
+            } else {
+                final SensorFixStore store = racingEventService.getSensorFixStore();
+                int devicesDone = 0;
+                Object device = objectInputStream.readObject();
+                while (device != null) {
+                    final DeviceIdentifier deviceIdentifier = (DeviceIdentifier) device;
+                    logger.info("Importing fixes for device "+deviceIdentifier+" for import "+importOperationId+" ("+devicesDone+"/"+numberOfDeviceSections+")");
+                    final Collection<Timed> fixesToAddAsBatch = new ArrayList<>(BATCH_SIZE_FOR_IMPORTING_FIXES);
+                    Object fix = objectInputStream.readObject();
+                    while (fix != null) {
+                        Timed fixToAdd = (Timed) fix;
+                        if (fixToAdd instanceof VeryCompactGPSFixMovingImpl) {
+                            final VeryCompactGPSFixMovingImpl gpsFix = (VeryCompactGPSFixMovingImpl) fixToAdd;
+                            fixToAdd = new GPSFixMovingImpl(gpsFix.getPosition(), fixToAdd.getTimePoint(), gpsFix.getSpeed(),
+                                    gpsFix.getOptionalTrueHeading());
+                        } else if (fixToAdd instanceof VeryCompactGPSFixImpl) {
+                            final VeryCompactGPSFixImpl gpsFix = (VeryCompactGPSFixImpl) fixToAdd;
+                            fixToAdd = new GPSFixImpl(gpsFix.getPosition(), fixToAdd.getTimePoint());
+                        }
+                        if (metricsBefore != null) {
+                            streamedFixes++;
+                        }
+                        fixesToAddAsBatch.add(fixToAdd);
+                        if (fixesToAddAsBatch.size() == BATCH_SIZE_FOR_IMPORTING_FIXES) {
+                            storeFixes(store, deviceIdentifier, fixesToAddAsBatch);
+                        }
+                        fix = objectInputStream.readObject();
                     }
-                    fixesToAddAsBatch.add(fixToAdd);
-                    if (fixesToAddAsBatch.size() == BATCH_SIZE_FOR_IMPORTING_FIXES) {
+                    if (!fixesToAddAsBatch.isEmpty()) {
                         storeFixes(store, deviceIdentifier, fixesToAddAsBatch);
                     }
-                    fix = objectInputStream.readObject();
+                    device = objectInputStream.readObject();
+                    devicesDone++;
+                    if (numberOfDeviceSections > 0) {
+                        final double fractionDone = (double) devicesDone / numberOfDeviceSections;
+                        racingEventService.createOrUpdateDataImportProgressWithReplication(importOperationId,
+                                PROGRESS_WIND_TRACKS_DONE + PROGRESS_SENSOR_FIXES_BAND_WIDTH * fractionDone,
+                                DataImportSubProgress.IMPORT_SENSOR_FIXES, fractionDone);
+                    }
                 }
-                if (!fixesToAddAsBatch.isEmpty()) {
-                    storeFixes(store, deviceIdentifier, fixesToAddAsBatch);
-                }
-                device = objectInputStream.readObject();
-                devicesDone++;
-                if (numberOfDeviceSections > 0) {
-                    final double fractionDone = (double) devicesDone / numberOfDeviceSections;
-                    racingEventService.createOrUpdateDataImportProgressWithReplication(importOperationId,
-                            PROGRESS_WIND_TRACKS_DONE + PROGRESS_SENSOR_FIXES_BAND_WIDTH * fractionDone,
-                            DataImportSubProgress.IMPORT_SENSOR_FIXES, fractionDone);
-                }
+            }
+            streamCompleted = true;
+        } finally {
+            if (metricsBefore != null) {
+                FixIngestionMetrics.logSince(metricsBefore, "import=" + importOperationId
+                        + " phase=sensor-stream streamCompleted=" + streamCompleted + " streamedFixes=" + streamedFixes
+                        + " elapsedMillis=" + (System.nanoTime() - startedNanos) / 1000000);
             }
         }
     }

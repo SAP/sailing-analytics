@@ -117,7 +117,7 @@ The build uses a SonarQube check step. For that, the [SonarQube Security Configu
 
 ```
 error sonarExecuteScan - 18:56:54.249 ERROR Error during SonarScanner CLI execution
-info  sonarExecuteScan - java.lang.IllegalStateException: Error status returned by url [https://sonar.tools.sap/api/v2/analysis/jres?os=linux&arch=x86_64]: 401
+info  sonarExecuteScan - java.lang.IllegalStateException: Error status returned by url [https://sonar.tools.sap/api/v2/analysis/jres?os=linux&arch=x86_64] : 401
 ```
 
 Our points of contact for the Hyperspace / Azure Pipeline migration are Marc Bormeth (marc.hertel@sap.com), Maurice Breit (maurice.breit@sap.com) and Philipp Resch (philipp.resch@sap.com), and the Slack channel ``#sap-cop-mobile-cicd``.
