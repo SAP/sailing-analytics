@@ -1,13 +1,12 @@
 package com.sap.sailing.gwt.ui.leaderboard;
 
-import java.util.Map;
+import java.util.Collection;
 
 import com.google.gwt.cell.client.Cell.Context;
 import com.google.gwt.cell.client.TextCell;
 import com.google.gwt.i18n.client.NumberFormat;
 import com.google.gwt.safehtml.shared.SafeHtmlBuilder;
 import com.sap.sailing.domain.common.DetailType;
-import com.sap.sailing.domain.common.dto.CompetitorDTO;
 import com.sap.sailing.domain.common.dto.LeaderboardRowDTO;
 import com.sap.sailing.gwt.ui.client.DetailTypeFormatter;
 import com.sap.sailing.gwt.ui.client.NumberFormatterFactory;
@@ -41,8 +40,8 @@ public class FormattedDoubleLeaderboardRowDTODetailTypeColumn extends DetailType
     }
 
     @Override
-    public void updateMinMax(final Map<CompetitorDTO, LeaderboardRowDTO> rowsToDisplay) {
-        getMinMaxRenderer().updateMinMax(rowsToDisplay.values());
+    public void updateMinMax(final Collection<LeaderboardRowDTO> rows) {
+        getMinMaxRenderer().updateMinMax(rows);
     }
 
     protected NumberFormat getFormatter() {

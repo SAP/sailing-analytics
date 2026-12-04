@@ -2135,7 +2135,7 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
         }
 
         @Override
-        public void updateMinMax() {
+        public void updateMinMax(final Collection<LeaderboardRowDTO> rows) {
         }
     }
 
@@ -2616,13 +2616,10 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
                 }
             }
             for (int i = 0; i < getLeaderboardTable().getColumnCount(); i++) {
-                final AbstractSortableColumnWithMinMax<?, ?> c = (AbstractSortableColumnWithMinMax<?, ?>) getLeaderboardTable()
+                @SuppressWarnings("unchecked")
+                final AbstractSortableColumnWithMinMax<LeaderboardRowDTO, ?> c = (AbstractSortableColumnWithMinMax<LeaderboardRowDTO, ?>) getLeaderboardTable()
                         .getColumn(i);
-                if (c instanceof LeaderboardSortableColumnWithMinMax<?, ?>) {
-                    ((LeaderboardSortableColumnWithMinMax<?, ?>) c).updateMinMax(rowsToDisplay);
-                } else {
-                    c.updateMinMax();
-                }
+                c.updateMinMax(rowsToDisplay.values());
                 processAutoExpands(c, lastRaceColumn);
             }
             if (leaderboardTable.getCurrentlySortedColumn() != null) {

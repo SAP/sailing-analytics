@@ -173,7 +173,7 @@ public class ManeuverTablePanel extends AbstractCompositeComponent<ManeuverTable
      */
     private SortableColumn<ManeuverTableData, String> createSortableAbsMinMaxColumn(
             Function<ManeuverTableData, Double> extractor, String title, String unit) {
-        return new SortableMinMaxColumn(extractor, title, unit, maneuverCellTable.getDataProvider(), /* absolute */ true);
+        return new SortableMinMaxColumn(extractor, title, unit, /* absolute */ true);
     }
     
     /**
@@ -181,7 +181,7 @@ public class ManeuverTablePanel extends AbstractCompositeComponent<ManeuverTable
      */
     private SortableColumn<ManeuverTableData, String> createSortableMinMaxColumn(
             Function<ManeuverTableData, Double> extractor, String title, String unit) {
-        return new SortableMinMaxColumn(extractor, title, unit, maneuverCellTable.getDataProvider(), /* absolute */ false);
+        return new SortableMinMaxColumn(extractor, title, unit, /* absolute */ false);
     }
 
     private SortableColumn<ManeuverTableData, String> createManeuverTypeColumn() {
@@ -346,10 +346,11 @@ public class ManeuverTablePanel extends AbstractCompositeComponent<ManeuverTable
     }
 
     private void updateManeuverTableColumnsWithMinMax() {
+        final List<ManeuverTableData> rows = maneuverCellTable.getDataProvider().getList();
         for (int i = 0; i < maneuverCellTable.getColumnCount(); i++) {
             final Column<ManeuverTableData, ?> column = maneuverCellTable.getColumn(i);
             if (column instanceof AbstractSortableColumnWithMinMax) {
-                ((AbstractSortableColumnWithMinMax<ManeuverTableData, ?>) column).updateMinMax();
+                ((AbstractSortableColumnWithMinMax<ManeuverTableData, ?>) column).updateMinMax(rows);
             }
         }
     }
