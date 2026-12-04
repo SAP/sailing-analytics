@@ -1,7 +1,6 @@
 package com.sap.sailing.gwt.ui.leaderboard;
 
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -229,8 +228,8 @@ public class ManeuverCountRaceColumn extends ExpandableSortableColumn<String> im
     }
 
     @Override
-    public void updateMinMax(final Collection<LeaderboardRowDTO> rows) {
-        minmaxRenderer.updateMinMax(rows);
+    public void updateMinMax(final Iterable<LeaderboardRowDTO> rowsToDisplay) {
+        minmaxRenderer.updateMinMax(rowsToDisplay);
     }
 
     @Override

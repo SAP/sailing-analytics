@@ -1,6 +1,5 @@
 package com.sap.sailing.gwt.ui.leaderboard;
 
-import java.util.Collection;
 import java.util.Comparator;
 
 import com.google.gwt.cell.client.Cell.Context;
@@ -116,7 +115,7 @@ public class MinMaxRenderer<T> {
     
     /**
      * Gets the percentage of a row value relative to the current min/max range. If no minimum or maximum value was set by calling
-     * {@link MinMaxRenderer#updateMinMax(java.util.Collection)} before zero is returned.
+     * {@link MinMaxRenderer#updateMinMax(java.lang.Iterable)} before zero is returned.
      * 
      * @param row
      *            The row to get the percentage for.
@@ -145,31 +144,28 @@ public class MinMaxRenderer<T> {
 
     /**
      * Updates the {@link MinMaxRenderer#minimumValue} and {@link MinMaxRenderer#maximumValue}.
-     * Has no effect if <code>rows</code> is empty.
      *
-     * @param rows
+     * @param rowsToDisplay
      *            The rows to determine the minimum and maximum values for.
      */
-    public void updateMinMax(final Collection<T> rows) {
-        if (!rows.isEmpty()) {
-            T minimumOrderRow = null;
-            T maximumOrderRow = null;
-            for (final T row : rows) {
-                if (valueProvider.getDoubleValue(row) != null
-                        && (minimumOrderRow == null || comparator.compare(minimumOrderRow, row) > 0)) {
-                    minimumOrderRow = row;
-                }
-                if (valueProvider.getDoubleValue(row) != null
-                        && (maximumOrderRow == null || comparator.compare(maximumOrderRow, row) < 0)) {
-                    maximumOrderRow = row;
-                }
+    public void updateMinMax(final Iterable<T> rowsToDisplay) {
+        T minimumOrderRow = null;
+        T maximumOrderRow = null;
+        for (final T row : rowsToDisplay) {
+            if (valueProvider.getDoubleValue(row) != null
+                    && (minimumOrderRow == null || comparator.compare(minimumOrderRow, row) > 0)) {
+                minimumOrderRow = row;
             }
-            if (minimumOrderRow != null) {
-                minimumValue = valueProvider.getDoubleValue(minimumOrderRow);
+            if (valueProvider.getDoubleValue(row) != null
+                    && (maximumOrderRow == null || comparator.compare(maximumOrderRow, row) < 0)) {
+                maximumOrderRow = row;
             }
-            if (maximumOrderRow != null) {
-                maximumValue = valueProvider.getDoubleValue(maximumOrderRow);
-            }
+        }
+        if (minimumOrderRow != null) {
+            minimumValue = valueProvider.getDoubleValue(minimumOrderRow);
+        }
+        if (maximumOrderRow != null) {
+            maximumValue = valueProvider.getDoubleValue(maximumOrderRow);
         }
     }
 

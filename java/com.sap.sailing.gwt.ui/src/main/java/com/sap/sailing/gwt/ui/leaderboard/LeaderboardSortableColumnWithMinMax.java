@@ -1,7 +1,5 @@
 package com.sap.sailing.gwt.ui.leaderboard;
 
-import java.util.Collection;
-
 import com.google.gwt.cell.client.Cell;
 import com.sap.sse.common.SortingOrder;
 import com.sap.sse.gwt.client.celltable.AbstractSortableColumnWithMinMax;
@@ -29,7 +27,7 @@ public abstract class LeaderboardSortableColumnWithMinMax<T, C> extends Abstract
      * their min/max values based on the given rows.
      */
     @Override
-    public void updateMinMax(final Collection<T> rows) {}
+    public void updateMinMax(final Iterable<T> rowsToDisplay) {}
 
     /**
      * @return the leaderboard rows provider passed to the constructor

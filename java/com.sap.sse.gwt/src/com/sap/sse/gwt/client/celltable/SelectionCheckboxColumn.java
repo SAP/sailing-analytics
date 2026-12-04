@@ -1,7 +1,5 @@
 package com.sap.sse.gwt.client.celltable;
 
-import java.util.Collection;
-
 import com.google.gwt.cell.client.Cell.Context;
 import com.google.gwt.cell.client.CheckboxCell;
 import com.google.gwt.dom.client.BrowserEvents;
@@ -210,7 +208,7 @@ public class SelectionCheckboxColumn<T> extends AbstractSortableColumnWithMinMax
      * No reasonable min/max display for this column; does nothing.
      */
     @Override
-    public void updateMinMax(final Collection<T> rows) {}
+    public void updateMinMax(final Iterable<T> rowsToDisplay) {}
     
     private EventTranslator<T> createSelectionEventTranslator() {
         return new EventTranslator<T>() {

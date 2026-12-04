@@ -1,6 +1,5 @@
 package com.sap.sailing.gwt.ui.client.shared.racemap.maneuver;
 
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.function.Function;
 
@@ -85,7 +84,7 @@ public class SortableMinMaxColumn extends AbstractSortableColumnWithMinMax<Maneu
     }
 
     @Override
-    public void updateMinMax(final Collection<ManeuverTableData> rows) {
-        renderer.updateMinMax(rows);
+    public void updateMinMax(final Iterable<ManeuverTableData> rowsToDisplay) {
+        renderer.updateMinMax(rowsToDisplay);
     }
 }

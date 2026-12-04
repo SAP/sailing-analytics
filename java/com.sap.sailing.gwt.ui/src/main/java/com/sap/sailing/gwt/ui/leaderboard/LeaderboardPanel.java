@@ -2135,7 +2135,7 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
         }
 
         @Override
-        public void updateMinMax(final Collection<LeaderboardRowDTO> rows) {
+        public void updateMinMax(final Iterable<LeaderboardRowDTO> rowsToDisplay) {
         }
     }
 
@@ -2616,7 +2616,6 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
                 }
             }
             for (int i = 0; i < getLeaderboardTable().getColumnCount(); i++) {
-                @SuppressWarnings("unchecked")
                 final AbstractSortableColumnWithMinMax<LeaderboardRowDTO, ?> c = (AbstractSortableColumnWithMinMax<LeaderboardRowDTO, ?>) getLeaderboardTable()
                         .getColumn(i);
                 c.updateMinMax(rowsToDisplay.values());
