@@ -216,7 +216,7 @@ jobs:
       - name: Start MongoDB
         uses: supercharge/mongodb-github-action@315db7fe45ac2880b7758f1933e6e5d59afd5e94 #v1.12.1
         with:
-          mongodb-version: 7.0
+          mongodb-version: 8.0
       - name: Start RabbitMQ
         uses: Namoshek/rabbitmq-github-action@80a182e44c7f60bc3417a8689d6a24fe9d08b27b #v1.2.0
         with:
