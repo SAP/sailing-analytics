@@ -170,7 +170,7 @@ public class EditableLeaderboardPanel extends LeaderboardPanel<EditableLeaderboa
      */
     private class SuppressedShortInfoColumn extends LeaderboardSortableColumnWithMinMax<CompetitorDTO, String> {
         protected SuppressedShortInfoColumn() {
-            super(new TextCell(), SortingOrder.ASCENDING, EditableLeaderboardPanel.this);
+            super(new TextCell(), SortingOrder.ASCENDING);
             this.setCellStyleNames("competitorInfoCell");
         }
 
@@ -228,7 +228,7 @@ public class EditableLeaderboardPanel extends LeaderboardPanel<EditableLeaderboa
         private final CompetitorColumnBase<CompetitorDTO> base;
 
         protected SuppressedCompetitorColumn(CompetitorColumnBase<CompetitorDTO> base) {
-            super(base.getCell(getLeaderboard()), SortingOrder.ASCENDING, EditableLeaderboardPanel.this);
+            super(base.getCell(getLeaderboard()), SortingOrder.ASCENDING);
             this.setCellStyleNames("suppressedCompetitorCell");
             this.base = base;
         }

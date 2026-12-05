@@ -25,8 +25,8 @@ public abstract class DetailTypeColumn<FieldType extends Comparable<?>, Renderin
     }
 
     protected DetailTypeColumn(DetailType detailType, DataExtractor<FieldType, T> field, Cell<RenderingType> cell,
-            String headerStyle, String columnStyle, DisplayedLeaderboardRowsProvider displayedLeaderboardRowsProvider) {
-        super(cell, detailType.getDefaultSortingOrder(), displayedLeaderboardRowsProvider);
+            String headerStyle, String columnStyle) {
+        super(cell, detailType.getDefaultSortingOrder());
         setHorizontalAlignment(ALIGN_CENTER);
         this.title = DetailTypeFormatter.format(detailType);
         this.unit = DetailTypeFormatter.getUnit(detailType).isEmpty() ? "" : "[" + DetailTypeFormatter.getUnit(detailType) + "]";

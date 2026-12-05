@@ -20,7 +20,7 @@ public class FormattedDoubleLeaderboardRowDTODetailTypeColumn extends DetailType
      */
     public FormattedDoubleLeaderboardRowDTODetailTypeColumn(DetailType detailType, DataExtractor<Double,LeaderboardRowDTO> field, String headerStyle,
             String columnStyle, DisplayedLeaderboardRowsProvider displayedLeaderboardRowsProvider) {
-        super(detailType, field, new TextCell(), headerStyle, columnStyle, displayedLeaderboardRowsProvider);
+        super(detailType, field, new TextCell(), headerStyle, columnStyle);
         formatter = createNumberFormatter(detailType);
         this.minMaxRenderer = createMinMaxRenderer();
     }

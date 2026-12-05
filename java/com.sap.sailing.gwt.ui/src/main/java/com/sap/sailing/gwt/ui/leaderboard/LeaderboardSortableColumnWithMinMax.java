@@ -14,12 +14,8 @@ import com.sap.sse.gwt.client.celltable.AbstractSortableColumnWithMinMax;
  * @param <C>
  */
 public abstract class LeaderboardSortableColumnWithMinMax<T, C> extends AbstractSortableColumnWithMinMax<T, C> {
-    private final DisplayedLeaderboardRowsProvider displayedLeaderboardRowsProvider;
-
-    protected LeaderboardSortableColumnWithMinMax(Cell<C> cell, SortingOrder preferredSortingOrder,
-            DisplayedLeaderboardRowsProvider displayedLeaderboardRowsProvider) {
+    protected LeaderboardSortableColumnWithMinMax(Cell<C> cell, SortingOrder preferredSortingOrder) {
         super(cell, preferredSortingOrder);
-        this.displayedLeaderboardRowsProvider = displayedLeaderboardRowsProvider;
     }
 
     /**
@@ -28,11 +24,4 @@ public abstract class LeaderboardSortableColumnWithMinMax<T, C> extends Abstract
      */
     @Override
     public void updateMinMax(final Iterable<T> rowsToDisplay) {}
-
-    /**
-     * @return the leaderboard rows provider passed to the constructor
-     */
-    protected DisplayedLeaderboardRowsProvider getDisplayedLeaderboardRowsProvider() {
-        return displayedLeaderboardRowsProvider;
-    }
 }
