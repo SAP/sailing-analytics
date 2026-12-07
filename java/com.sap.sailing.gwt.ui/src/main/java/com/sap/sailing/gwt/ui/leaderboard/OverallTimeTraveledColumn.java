@@ -32,7 +32,7 @@ public class OverallTimeTraveledColumn extends ExpandableSortableColumn<String> 
             String detailColumnStyle) {
         super(leaderboardPanel, /* expandable */true, new TextCell(), DETAIL_TYPE.getDefaultSortingOrder(), 
                 stringMessages, detailHeaderStyle, detailColumnStyle,
-                Arrays.asList(DetailType.TOTAL_TIME_SAILED_DOWNWIND_IN_SECONDS, DetailType.TOTAL_TIME_SAILED_UPWIND_IN_SECONDS, DetailType.TOTAL_TIME_SAILED_REACHING_IN_SECONDS), leaderboardPanel);
+                Arrays.asList(DetailType.TOTAL_TIME_SAILED_DOWNWIND_IN_SECONDS, DetailType.TOTAL_TIME_SAILED_UPWIND_IN_SECONDS, DetailType.TOTAL_TIME_SAILED_REACHING_IN_SECONDS));
         setHorizontalAlignment(ALIGN_CENTER);
         this.stringMessages = stringMessages;
         this.columnStyle = columnStyle;
@@ -137,8 +137,8 @@ public class OverallTimeTraveledColumn extends ExpandableSortableColumn<String> 
     }
 
     @Override
-    public void updateMinMax() {
-        minmaxRenderer.updateMinMax(getDisplayedLeaderboardRowsProvider().getRowsToDisplay().values());
+    public void updateMinMax(final Iterable<LeaderboardRowDTO> rowsToDisplay) {
+        minmaxRenderer.updateMinMax(rowsToDisplay);
     }
 
     /**

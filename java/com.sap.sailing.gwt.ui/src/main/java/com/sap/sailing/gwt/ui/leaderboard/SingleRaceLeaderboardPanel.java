@@ -281,7 +281,7 @@ public class SingleRaceLeaderboardPanel extends LeaderboardPanel<SingleRaceLeade
     
     private class RaceRankColumn extends LeaderboardSortableColumnWithMinMax<LeaderboardRowDTO, String> {
         public RaceRankColumn(RegattaAndRaceIdentifier preSelectedRace) {
-            super(new TextCell(), SortingOrder.ASCENDING, SingleRaceLeaderboardPanel.this);
+            super(new TextCell(), SortingOrder.ASCENDING);
             setHorizontalAlignment(ALIGN_CENTER);
             setSortable(true);
         }
