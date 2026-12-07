@@ -182,7 +182,7 @@ public class LegColumn extends ExpandableSortableColumn<String> {
             List<DetailType> legDetailSelection, String headerStyle, String columnStyle,
             String detailHeaderStyle, String detailColumnStyle) {
         super(leaderboardPanel, /* expandable */true /* all legs have details */, new TextCell(), preferredSortingOrder,
-                stringMessages, detailHeaderStyle, detailColumnStyle, legDetailSelection, leaderboardPanel);
+                stringMessages, detailHeaderStyle, detailColumnStyle, legDetailSelection);
         setHorizontalAlignment(ALIGN_CENTER);
         this.raceColumnName = raceColumnName;
         this.legIndex = legIndex;
