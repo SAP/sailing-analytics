@@ -860,7 +860,7 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
         private final CompetitorFetcher<T> competitorFetcher;
 
         protected CompetitorInfoWithFlagColumn(CompetitorFetcher<T> competitorFetcher, LeaderBoardStyle style) {
-            super(new TextCell(), SortingOrder.ASCENDING, LeaderboardPanel.this);
+            super(new TextCell(), SortingOrder.ASCENDING);
             this.competitorFetcher = competitorFetcher;
             // This style is adding to avoid contained images CSS property "max-width: 100%", which could cause
             // an overflow to the next column (see https://bugzilla.sapsailing.com/bugzilla/show_bug.cgi?id=3537)
@@ -919,7 +919,7 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
         private final BoatFetcher<T> boatFetcher;
 
         public BoatInfoColumn(BoatFetcher<T> boatFetcher, LeaderBoardStyle style) {
-            super(new TextCell(), SortingOrder.ASCENDING, LeaderboardPanel.this);
+            super(new TextCell(), SortingOrder.ASCENDING);
             this.boatFetcher = boatFetcher;
             // This style is adding to avoid contained images CSS property "max-width: 100%", which could cause
             // an overflow to the next column (see https://bugzilla.sapsailing.com/bugzilla/show_bug.cgi?id=3537)
@@ -994,7 +994,7 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
         public RaceColumn(RaceColumnDTO race, boolean enableExpansion, Cell<C> cell, SortingOrder preferredSortingOrder,
                 String headerStyle, String columnStyle) {
             super(LeaderboardPanel.this, enableExpansion, cell, preferredSortingOrder, stringMessages,
-                    LEG_COLUMN_HEADER_STYLE, LEG_COLUMN_STYLE, selectedRaceDetails, LeaderboardPanel.this);
+                    LEG_COLUMN_HEADER_STYLE, LEG_COLUMN_STYLE, selectedRaceDetails);
             setHorizontalAlignment(ALIGN_CENTER);
             this.race = race;
             this.headerStyle = headerStyle;
@@ -2009,7 +2009,7 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
         private final String columnStyle;
 
         protected TotalNetPointsColumn(String columnStyle) {
-            super(new TextCell(), SortingOrder.ASCENDING, LeaderboardPanel.this);
+            super(new TextCell(), SortingOrder.ASCENDING);
             this.columnStyle = columnStyle;
             setHorizontalAlignment(ALIGN_CENTER);
         }
@@ -2068,12 +2068,12 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
                         SafeHtmlBuilder sb) {
                     sb.append(data);
                 }
-            }, SortingOrder.ASCENDING, LeaderboardPanel.this);
+            }, SortingOrder.ASCENDING);
             setSortable(true);
         }
 
         protected CarryColumn(Cell<LeaderboardRowDTO> cell) {
-            super(cell, SortingOrder.ASCENDING, LeaderboardPanel.this);
+            super(cell, SortingOrder.ASCENDING);
             setSortable(true);
         }
 
@@ -2135,13 +2135,13 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
         }
 
         @Override
-        public void updateMinMax() {
+        public void updateMinMax(final Iterable<LeaderboardRowDTO> rowsToDisplay) {
         }
     }
 
     private class TotalRankColumn extends LeaderboardSortableColumnWithMinMax<LeaderboardRowDTO, String> {
         public TotalRankColumn() {
-            super(new TextCell(), SortingOrder.ASCENDING, LeaderboardPanel.this);
+            super(new TextCell(), SortingOrder.ASCENDING);
             setHorizontalAlignment(ALIGN_CENTER);
             setSortable(true);
         }
@@ -2175,7 +2175,7 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
     private class StartingTackColumn extends DetailTypeColumn<Tack, String, LeaderboardRowDTO> {
         public StartingTackColumn(DataExtractor<Tack, LeaderboardRowDTO> field, String headerStyle,
                 String columnStyle) {
-            super(DetailType.START_TACK, field, new TextCell(), headerStyle, columnStyle, LeaderboardPanel.this);
+            super(DetailType.START_TACK, field, new TextCell(), headerStyle, columnStyle);
         }
 
         @Override
@@ -2616,9 +2616,9 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
                 }
             }
             for (int i = 0; i < getLeaderboardTable().getColumnCount(); i++) {
-                AbstractSortableColumnWithMinMax<?, ?> c = (AbstractSortableColumnWithMinMax<?, ?>) getLeaderboardTable()
+                final AbstractSortableColumnWithMinMax<LeaderboardRowDTO, ?> c = (AbstractSortableColumnWithMinMax<LeaderboardRowDTO, ?>) getLeaderboardTable()
                         .getColumn(i);
-                c.updateMinMax();
+                c.updateMinMax(rowsToDisplay.values());
                 processAutoExpands(c, lastRaceColumn);
             }
             if (leaderboardTable.getCurrentlySortedColumn() != null) {
@@ -3558,13 +3558,13 @@ public abstract class LeaderboardPanel<LS extends LeaderboardSettings> extends A
         private final CompetitorColumnBase<LeaderboardRowDTO> base;
 
         protected CompetitorColumn(CompetitorColumnBase<LeaderboardRowDTO> base) {
-            super(base.getCell(getLeaderboard()), SortingOrder.ASCENDING, LeaderboardPanel.this);
+            super(base.getCell(getLeaderboard()), SortingOrder.ASCENDING);
             this.base = base;
         }
 
         public CompetitorColumn(CompositeCell<LeaderboardRowDTO> compositeCell,
                 CompetitorColumnBase<LeaderboardRowDTO> base) {
-            super(compositeCell, SortingOrder.ASCENDING, LeaderboardPanel.this);
+            super(compositeCell, SortingOrder.ASCENDING);
             this.base = base;
         }
 

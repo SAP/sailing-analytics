@@ -1,7 +1,5 @@
 package com.sap.sailing.gwt.ui.leaderboard;
 
-import java.util.Collection;
-
 import com.google.gwt.cell.client.Cell.Context;
 import com.google.gwt.cell.client.TextCell;
 import com.google.gwt.i18n.client.NumberFormat;
@@ -22,7 +20,7 @@ public class FormattedDoubleLeaderboardRowDTODetailTypeColumn extends DetailType
      */
     public FormattedDoubleLeaderboardRowDTODetailTypeColumn(DetailType detailType, DataExtractor<Double,LeaderboardRowDTO> field, String headerStyle,
             String columnStyle, DisplayedLeaderboardRowsProvider displayedLeaderboardRowsProvider) {
-        super(detailType, field, new TextCell(), headerStyle, columnStyle, displayedLeaderboardRowsProvider);
+        super(detailType, field, new TextCell(), headerStyle, columnStyle);
         formatter = createNumberFormatter(detailType);
         this.minMaxRenderer = createMinMaxRenderer();
     }
@@ -40,9 +38,8 @@ public class FormattedDoubleLeaderboardRowDTODetailTypeColumn extends DetailType
     }
 
     @Override
-    public void updateMinMax() {
-        Collection<LeaderboardRowDTO> data = getDisplayedLeaderboardRowsProvider().getRowsToDisplay().values();
-        getMinMaxRenderer().updateMinMax(data);
+    public void updateMinMax(final Iterable<LeaderboardRowDTO> rowsToDisplay) {
+        getMinMaxRenderer().updateMinMax(rowsToDisplay);
     }
 
     protected NumberFormat getFormatter() {

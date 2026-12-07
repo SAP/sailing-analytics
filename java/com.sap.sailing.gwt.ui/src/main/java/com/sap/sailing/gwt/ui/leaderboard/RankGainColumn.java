@@ -14,7 +14,7 @@ public class RankGainColumn extends DetailTypeColumn<Integer, Integer, Leaderboa
 	
     public RankGainColumn(String title, DataExtractor<Integer, LeaderboardRowDTO> field, String headerStyle, String columnStyle,
             DisplayedLeaderboardRowsProvider displayedLeaderboardRowsProvider) {
-        super(DetailType.LEG_RANK_GAIN, field, new RankGainCell(), headerStyle, columnStyle, displayedLeaderboardRowsProvider);
+        super(DetailType.LEG_RANK_GAIN, field, new RankGainCell(), headerStyle, columnStyle);
     }
 
     @Override
