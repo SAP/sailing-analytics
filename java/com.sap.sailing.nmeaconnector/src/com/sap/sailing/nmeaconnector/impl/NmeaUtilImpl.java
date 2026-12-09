@@ -8,6 +8,7 @@ import com.sap.sailing.domain.base.impl.KilometersPerHourSpeedWithBearingImpl;
 import com.sap.sailing.domain.common.Wind;
 import com.sap.sailing.domain.common.impl.WindImpl;
 import com.sap.sailing.nmeaconnector.NmeaUtil;
+import com.sap.sailing.nmeaconnector.PILOTSentence;
 import com.sap.sse.common.Bearing;
 import com.sap.sse.common.Position;
 import com.sap.sse.common.Speed;
@@ -33,6 +34,7 @@ public class NmeaUtilImpl implements NmeaUtil {
         proprietaryParsers.put("GLC", GLCParser.class);
         proprietaryParsers.put("BWC", BWCParser.class);
         proprietaryParsers.put("BWR", BWRParser.class);
+        proprietaryParsers.put(PILOTSentence.SENTENCE_ID, PILOTParser.class);
     }
     
     @Override
