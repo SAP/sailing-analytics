@@ -14,6 +14,7 @@ import com.google.gwt.view.client.DefaultSelectionEventManager;
 import com.google.gwt.view.client.DefaultSelectionEventManager.EventTranslator;
 import com.google.gwt.view.client.DefaultSelectionEventManager.SelectAction;
 import com.google.gwt.view.client.ListDataProvider;
+
 import com.sap.sse.common.InvertibleComparator;
 import com.sap.sse.common.SortingOrder;
 import com.sap.sse.common.Util;
@@ -207,7 +208,7 @@ public class SelectionCheckboxColumn<T> extends AbstractSortableColumnWithMinMax
      * No reasonable min/max display for this column; does nothing.
      */
     @Override
-    public void updateMinMax() {}
+    public void updateMinMax(final Iterable<T> rowsToDisplay) {}
     
     private EventTranslator<T> createSelectionEventTranslator() {
         return new EventTranslator<T>() {

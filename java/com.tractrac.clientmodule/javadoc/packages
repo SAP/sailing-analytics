@@ -3,6 +3,7 @@ com.tractrac.model.lib.api.spatial
 com.tractrac.model.lib.api.route
 com.tractrac.model.lib.api.sensor
 com.tractrac.model.lib.api
+com.tractrac.model.lib.api.wind
 com.tractrac.model.lib.api.data
 com.tractrac.model.lib.api.map
 com.tractrac.model.lib.api.metadata

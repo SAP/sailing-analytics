@@ -252,16 +252,14 @@ public class TrackImpl<FixType extends Timed> implements Track<FixType> {
 
     @Override
     public FixType getFirstRawFix() {
+        final FixType result;
         lockForRead();
         try {
-            if (getInternalFixes().isEmpty()) {
-                return null;
-            } else {
-                return (FixType) getInternalFixes().first();
-            }
+            result = getInternalRawFixes().isEmpty() ? null : (FixType) getInternalRawFixes().first();
         } finally {
             unlockAfterRead();
         }
+        return result;
     }
     
     @Override

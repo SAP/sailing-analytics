@@ -10,7 +10,6 @@ import com.google.gwt.safehtml.shared.SafeHtmlBuilder;
 import com.google.gwt.user.cellview.client.Header;
 import com.google.gwt.user.cellview.client.TextHeader;
 import com.google.gwt.user.client.ui.HasHorizontalAlignment;
-import com.google.gwt.view.client.ListDataProvider;
 import com.sap.sailing.gwt.ui.client.NumberFormatterFactory;
 import com.sap.sailing.gwt.ui.leaderboard.HasStringAndDoubleValue;
 import com.sap.sailing.gwt.ui.leaderboard.MinMaxRenderer;
@@ -29,15 +28,12 @@ public class SortableMinMaxColumn extends AbstractSortableColumnWithMinMax<Maneu
     final HasStringAndDoubleValue<ManeuverTableData> dataProvider;
 
     final MinMaxRenderer<ManeuverTableData> renderer;
-    
-    final ListDataProvider<ManeuverTableData> maneuverTableListDataProvider;
 
     public SortableMinMaxColumn(final Function<ManeuverTableData, Double> extractor, String title, String unit,
-            ListDataProvider<ManeuverTableData> maneuverTableListDataProvider, boolean absolute) {
+            boolean absolute) {
         super(new TextCell(), SortingOrder.ASCENDING);
         this.title = title;
         this.unit = unit;
-        this.maneuverTableListDataProvider = maneuverTableListDataProvider;
         this.comparator = new InvertibleComparatorAdapter<ManeuverTableData>() {
             @Override
             public int compare(ManeuverTableData o1, ManeuverTableData o2) {
@@ -88,7 +84,7 @@ public class SortableMinMaxColumn extends AbstractSortableColumnWithMinMax<Maneu
     }
 
     @Override
-    public void updateMinMax() {
-        renderer.updateMinMax(maneuverTableListDataProvider.getList());
+    public void updateMinMax(final Iterable<ManeuverTableData> rowsToDisplay) {
+        renderer.updateMinMax(rowsToDisplay);
     }
 }
