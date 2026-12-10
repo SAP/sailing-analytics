@@ -16,6 +16,28 @@ It contains also some files:
  - Manifest.txt -> manifest used to create the test.jar file
 
 ********************************************
+     TracAPI 5.2.1
+********************************************
+This is a final version. It keeps the backward compatibility: no code changes are needed.
+
+  Release date: 09/12/2026
+
+ 1) Security
+
+ - Encrypted connections to the TracTrac servers: the live and stored data connections to
+   any *.tractrac.com server use TLS (tcp:// becomes tcps://), so the API token and the data
+   travel encrypted, also with the parameter files that still contain tcp:// URLs. The server
+   certificate and the host name are verified. The connections to other hosts (localhost or
+   IP addresses) don't change.
+   The client needs outbound access to the same ports as before (e.g. 4400 and 4401).
+    (Requested by Axel Uhl, 03/12/2026)
+
+ - Safer HTTP redirects when the API token is sent (parameter files, MTB files and race
+   lists): at most 5 redirects, no redirects from HTTPS to HTTP, and the token is only sent
+   to the original host or to *.tractrac.com.
+    (Requested by Axel Uhl, 03/12/2026)
+
+********************************************
      TracAPI 5.2.0
 ********************************************
 This is a final version. It keeps the backward compatibility for the code that uses the API.
