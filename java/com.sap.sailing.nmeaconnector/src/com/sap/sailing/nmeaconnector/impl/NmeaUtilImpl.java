@@ -1,9 +1,5 @@
 package com.sap.sailing.nmeaconnector.impl;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Map.Entry;
-
 import com.sap.sailing.domain.base.impl.KilometersPerHourSpeedWithBearingImpl;
 import com.sap.sailing.domain.common.Wind;
 import com.sap.sailing.domain.common.impl.WindImpl;
@@ -18,43 +14,10 @@ import com.sap.sse.common.impl.KilometersPerHourSpeedImpl;
 import com.sap.sse.common.impl.KnotSpeedImpl;
 import com.sap.sse.common.impl.KnotSpeedWithBearingImpl;
 
-import net.sf.marineapi.nmea.parser.SentenceFactory;
-import net.sf.marineapi.nmea.parser.SentenceParser;
 import net.sf.marineapi.nmea.sentence.MWVSentence;
 import net.sf.marineapi.nmea.util.Units;
 
 public class NmeaUtilImpl implements NmeaUtil {
-    private static Map<String, Class<? extends SentenceParser>> proprietaryParsers;
-    
-    static {
-        proprietaryParsers = new HashMap<>();
-        proprietaryParsers.put("BAT", BATParser.class);
-        proprietaryParsers.put("AAM", AAMParser.class);
-        proprietaryParsers.put("GLC", GLCParser.class);
-        proprietaryParsers.put("BWC", BWCParser.class);
-        proprietaryParsers.put("BWR", BWRParser.class);
-    }
-    
-    @Override
-    public void registerAdditionalParsers() {
-        SentenceFactory sentenceFactory = SentenceFactory.getInstance();
-        for (Entry<String, Class<? extends SentenceParser>> e : proprietaryParsers.entrySet()) {
-            if (!sentenceFactory.hasParser(e.getKey())) {
-                sentenceFactory.registerParser(e.getKey(), e.getValue());
-            }
-        }
-    }
-    
-    @Override
-    public void unregisterAdditionalParsers() {
-        SentenceFactory sentenceFactory = SentenceFactory.getInstance();
-        for (Entry<String, Class<? extends SentenceParser>> e : proprietaryParsers.entrySet()) {
-            if (!sentenceFactory.hasParser(e.getKey())) {
-                sentenceFactory.unregisterParser(e.getValue());
-            }
-        }
-    }
-    
     @Override
     public Wind getWind(TimePoint timePoint, Position position, MWVSentence mwvSentence) {
         return new WindImpl(position, timePoint, new KnotSpeedWithBearingImpl(mwvSentence.getSpeed(),

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import com.sap.sailing.domain.common.Wind;
 import com.sap.sailing.nmeaconnector.NmeaFactory;
+import com.sap.sailing.nmeaconnector.sentences.AdditionalSentenceParsers;
 import com.sap.sse.common.Util;
 
 public class NMEAWindImportTest {
@@ -19,7 +20,7 @@ public class NMEAWindImportTest {
     
     @BeforeEach
     public void setUp() throws FileNotFoundException, InterruptedException {
-        NmeaFactory.INSTANCE.getUtil().registerAdditionalParsers();
+        AdditionalSentenceParsers.register();
         windFixes = NmeaFactory.INSTANCE.readWind(new FileInputStream("resources/ExcerptFromLogJB010815.txt"));
     }
     
@@ -31,6 +32,6 @@ public class NMEAWindImportTest {
     
     @AfterEach
     public void tearDown() {
-        NmeaFactory.INSTANCE.getUtil().unregisterAdditionalParsers();
+        AdditionalSentenceParsers.unregister();
     }
 }
