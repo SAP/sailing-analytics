@@ -156,6 +156,7 @@
         <module>com.sap.sailing.domain.windfinderadapter</module>
         <module>com.sap.sailing.domain.windfinderadapter.test</module>
         <module>com.sap.sailing.domain.igtimiadapter</module>
+        <module>com.sap.sailing.domain.igtimiadapter.protobuf</module>
         <module>com.sap.sailing.domain.igtimiadapter.server</module>
         <module>com.sap.sailing.domain.igtimiadapter.gateway</module>
         <module>com.sap.sailing.domain.igtimiadapter.persistence</module>
@@ -202,6 +203,8 @@
         <module>com.sap.sailing.grib.test</module>
         <module>com.sap.sailing.nmeaconnector</module>
         <module>com.sap.sailing.nmeaconnector.test</module>
+        <module>com.sap.sailing.nmeaconnector.sentences</module>
+        <module>com.sap.sailing.nmeaconnector.sentences.test</module>
         <module>com.sap.sailing.resultimport</module>
         <module>com.sap.sailing.kiworesultimport</module>
         <module>com.sap.sailing.ess40.resultimport</module>

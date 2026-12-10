@@ -2,7 +2,7 @@ package com.sap.sailing.nmeaconnector.test;
 
 import java.util.concurrent.CountDownLatch;
 
-import com.sap.sailing.nmeaconnector.NmeaFactory;
+import com.sap.sailing.nmeaconnector.sentences.AdditionalSentenceParsers;
 
 import net.sf.marineapi.nmea.event.AbstractSentenceListener;
 import net.sf.marineapi.nmea.event.SentenceListener;
@@ -28,7 +28,7 @@ public class SentenceReaderSupport {
     protected SentenceReaderSupport(SentenceReader reader) {
         finishedLatch = new CountDownLatch(1);
         this.reader = reader;
-        NmeaFactory.INSTANCE.getUtil().registerAdditionalParsers();
+        AdditionalSentenceParsers.register();
         reader.addSentenceListener(new AbstractSentenceListener<Sentence>() {
             @Override
             public void readingPaused() {

@@ -305,6 +305,7 @@
 <setEntry value="com.sap.sailing.monitoring@7:true"/>
 <setEntry value="com.sap.sailing.xrr.resultimport@4:true"/>
 <setEntry value="com.sap.sailing.domain.igtimiadapter@default:default"/>
+<setEntry value="com.sap.sailing.domain.igtimiadapter.protobuf@default:default"/>
 <setEntry value="com.sap.sailing.domain.igtimiadapter.server@4:true"/>
 <setEntry value="com.sap.sailing.domain.igtimiadapter.persistence@default:default"/>
 <setEntry value="com.sap.sailing.domain.racelogtrackingadapter@4:true"/>
@@ -331,6 +332,7 @@
 <setEntry value="com.sap.sailing.datamining.provider@default:default"/>
 <setEntry value="com.sap.sailing.grib@default:default"/>
 <setEntry value="com.sap.sailing.nmeaconnector@default:default"/>
+<setEntry value="com.sap.sailing.nmeaconnector.sentences@default:default"/>
 <setEntry value="com.sap.sailing.domain.expeditionadapter@5:true"/>
 <setEntry value="com.sap.sailing.expeditionconnector.persistence@4:true"/>
 <setEntry value="com.sap.sailing.expeditionconnector.common@default:default"/>

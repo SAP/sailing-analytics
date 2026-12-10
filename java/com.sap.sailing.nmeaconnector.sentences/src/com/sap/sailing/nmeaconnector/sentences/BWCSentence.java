@@ -18,17 +18,17 @@
  * You should have received a copy of the GNU Lesser General Public License
  * along with Java Marine API. If not, see <http://www.gnu.org/licenses/>.
  */
-package com.sap.sailing.nmeaconnector;
+package com.sap.sailing.nmeaconnector.sentences;
 
 import net.sf.marineapi.nmea.sentence.Sentence;
 
 /**
- * BWR sentence. Bearing and Distance to Waypoint – Rhumb Line Latitude, N/S, Longitude, E/W, UTC, Status.
+ * BWC sentence. Bearing and Distance to Waypoint – Latitude, N/S, Longitude, E/W, UTC, Status.
  * The format of the sentence is:<pre>
  * 
  *           1         2    3    4     5  6  7  8  9 10 11 12   13
  *           |         |    |    |     |  |  |  |  |  |  |  |   |
- * $--BWR,hhmmss.ss,llll.ll,a,yyyyy.yy,a,x.x,T,x.x,M,x.x,N,c--c*hh
+ * $--BWC,hhmmss.ss,llll.ll,a,yyyyy.yy,a,x.x,T,x.x,M,x.x,N,c--c*hh
  * 1) Time (UTC)
  * 2) Waypoint Latitude
  * 3) N = North, S = South
@@ -44,5 +44,5 @@ import net.sf.marineapi.nmea.sentence.Sentence;
  * 13) Checksum
  * </pre>
  */
-public interface BWRSentence extends Sentence {
+public interface BWCSentence extends Sentence {
 }
