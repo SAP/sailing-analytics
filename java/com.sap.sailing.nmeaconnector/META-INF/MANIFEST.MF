@@ -11,6 +11,7 @@ Require-Bundle: com.sap.sailing.domain,
  com.sap.sailing.domain.common,
  com.sap.sse.common,
  net.sf.marineapi,
+ com.sap.sailing.nmeaconnector.sentences,
  com.sap.sailing.declination
 Import-Package: org.osgi.framework,
  com.sap.sailing.domain.shared.tracking

@@ -166,6 +166,10 @@ Computes leaderboard information for sailing races and offers RESTful APIs to al
          version="0.0.0"/>
 
    <plugin
+         id="com.sap.sailing.domain.igtimiadapter.protobuf"
+         version="0.0.0"/>
+
+   <plugin
          id="com.sap.sailing.domain.igtimiadapter.server"
          version="0.0.0"/>
 
@@ -267,6 +271,10 @@ Computes leaderboard information for sailing races and offers RESTful APIs to al
 
    <plugin
          id="com.sap.sailing.nmeaconnector"
+         version="0.0.0"/>
+
+   <plugin
+         id="com.sap.sailing.nmeaconnector.sentences"
          version="0.0.0"/>
 
    <plugin

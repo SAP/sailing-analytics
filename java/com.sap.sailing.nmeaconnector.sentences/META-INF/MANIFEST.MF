@@ -1,0 +1,15 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: NMEA 0183 Sentences
+Bundle-SymbolicName: com.sap.sailing.nmeaconnector.sentences
+Bundle-Version: 1.0.0.qualifier
+Bundle-Vendor: SAP
+Bundle-RequiredExecutionEnvironment: JavaSE-1.8
+Bundle-ClassPath: .
+Export-Package: com.sap.sailing.nmeaconnector.sentences,
+ com.sap.sailing.nmeaconnector.sentences.impl
+Require-Bundle: net.sf.marineapi
+Import-Package: org.osgi.framework
+Bundle-ActivationPolicy: lazy
+Bundle-Activator: com.sap.sailing.nmeaconnector.sentences.impl.Activator
+Automatic-Module-Name: com.sap.sailing.nmeaconnector.sentences
