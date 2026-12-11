@@ -1,4 +1,4 @@
-package com.sap.sailing.nmeaconnector.test;
+package com.sap.sailing.nmeaconnector.sentences.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -11,10 +11,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import com.sap.sailing.nmeaconnector.BATSentence;
-import com.sap.sailing.nmeaconnector.BATSentence.WindVaneBatteryStatus;
-import com.sap.sailing.nmeaconnector.NmeaFactory;
-import com.sap.sailing.nmeaconnector.impl.BATParser;
+import com.sap.sailing.nmeaconnector.sentences.BATSentence;
+import com.sap.sailing.nmeaconnector.sentences.BATSentence.WindVaneBatteryStatus;
+import com.sap.sailing.nmeaconnector.sentences.AdditionalSentenceParsers;
+import com.sap.sailing.nmeaconnector.sentences.impl.BATParser;
 
 import net.sf.marineapi.nmea.event.AbstractSentenceListener;
 import net.sf.marineapi.nmea.io.SentenceReader;
@@ -41,7 +41,7 @@ public class BATTest {
     
     @Test
     public void testFindingBATParserThroughFactory() throws UnsupportedEncodingException, InterruptedException {
-        NmeaFactory.INSTANCE.getUtil().registerAdditionalParsers();
+        AdditionalSentenceParsers.register();
         final BATSentence[] sentences = new BATSentence[1];
         SentenceReader reader = new SentenceReader(new ByteArrayInputStream(EXAMPLE.getBytes("UTF-8")));
         final Object monitor = new Object();
