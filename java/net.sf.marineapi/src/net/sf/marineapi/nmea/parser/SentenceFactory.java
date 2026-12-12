@@ -58,6 +58,16 @@ import net.sf.marineapi.nmea.sentence.TalkerId;
  * will dispatch instances of <code>XYZSentence</code> when "XYZ" sentences are
  * read from data source.</li>
  * </ol>
+ * <p>
+ * Parsers are normally selected by sentence type only, regardless of the
+ * talker ID. Some devices, however, use the same non-standard sentence type
+ * with different formats; for example, SailTimer wind vanes send
+ * <code>$WIBAT,a,b</code> while WindBots send a seven-field
+ * <code>$INBAT</code> sentence. For such cases, a parser can additionally be
+ * registered for a specific combination of talker ID and sentence type with
+ * {@link #registerParser(TalkerId, String, Class)}. Such a talker-specific
+ * parser takes precedence over a parser registered for the sentence type
+ * alone, which in turn remains the fallback for all other talkers.
  *
  * @author Kimmo Tuukkanen
  */
@@ -65,6 +75,10 @@ public final class SentenceFactory {
 
 	// map that holds registered sentence types and parser classes
 	private static Map<String, Class<? extends SentenceParser>> parsers;
+
+	// map that holds parser classes registered for a specific talker, keyed
+	// by getTalkerSpecificKey(talker, type); takes precedence over parsers
+	private static Map<String, Class<? extends SentenceParser>> talkerSpecificParsers;
 
 	// singleton factory instance
 	private static volatile SentenceFactory instance;
@@ -92,7 +106,7 @@ public final class SentenceFactory {
 	 */
 	public Sentence createParser(String nmea) {
 		String sid = SentenceId.parseStr(nmea);
-		return createParserImpl(sid, nmea);
+		return createParserImpl(parseTalkerStr(nmea), sid, nmea);
 	}
 
 	/**
@@ -128,7 +142,7 @@ public final class SentenceFactory {
 		if (talker == null) {
 			throw new IllegalArgumentException("TalkerId cannot be null");
 		}
-		return createParserImpl(type, talker);
+		return createParserImpl(talker.name(), type, talker);
 	}
 
 	/**
@@ -141,6 +155,20 @@ public final class SentenceFactory {
 	 */
 	public boolean hasParser(String type) {
 		return parsers.containsKey(type);
+	}
+
+	/**
+	 * Tells if a parser has been registered specifically for the given
+	 * combination of talker ID and sentence type using
+	 * {@link #registerParser(TalkerId, String, Class)}. Parsers registered for
+	 * the sentence type alone are not considered.
+	 *
+	 * @param talker Talker ID, e.g. {@link TalkerId#IN}
+	 * @param type Sentence type id, e.g. "BAT"
+	 * @return true if a talker-specific parser is registered, otherwise false.
+	 */
+	public boolean hasParser(TalkerId talker, String type) {
+		return talkerSpecificParsers.containsKey(getTalkerSpecificKey(talker.name(), type));
 	}
 
 	/**
@@ -168,11 +196,34 @@ public final class SentenceFactory {
 	 */
 	public void registerParser(String type,
 		Class<? extends SentenceParser> parser) {
+		checkConstructors(parser);
+		parsers.put(type, parser);
+	}
 
+	/**
+	 * Registers a sentence parser for a specific combination of talker ID and
+	 * sentence type. When creating a parser, a talker-specific parser takes
+	 * precedence over one registered with {@link #registerParser(String, Class)}
+	 * for the same sentence type; sentences from all other talkers continue to
+	 * use the latter. This allows different devices that use the same
+	 * non-standard sentence type with different formats to be told apart, such
+	 * as <code>$WIBAT</code> and <code>$INBAT</code>.
+	 *
+	 * @param talker Talker ID, e.g. {@link TalkerId#IN}
+	 * @param type Sentence type id, e.g. "BAT"
+	 * @param parser Class of parser implementation for given
+	 *            <code>talker</code> and <code>type</code>.
+	 */
+	public void registerParser(final TalkerId talker, final String type,
+		final Class<? extends SentenceParser> parser) {
+		checkConstructors(parser);
+		talkerSpecificParsers.put(getTalkerSpecificKey(talker.name(), type), parser);
+	}
+
+	private void checkConstructors(final Class<? extends SentenceParser> parser) {
 		try {
 			parser.getConstructor(new Class[] { String.class });
 			parser.getConstructor(new Class[] { TalkerId.class });
-			parsers.put(type, parser);
 		} catch (SecurityException e) {
 			String msg = "Unable to register parser due security violation";
 			throw new IllegalArgumentException(msg, e);
@@ -183,11 +234,12 @@ public final class SentenceFactory {
 	}
 
 	/**
-	 * Unregisters a parser class, regardless of sentence type(s) it is
-	 * registered for.
+	 * Unregisters a parser class, regardless of sentence type(s) and talker
+	 * ID(s) it is registered for.
 	 *
 	 * @param parser Parser implementation class for <code>type</code>.
 	 * @see #registerParser(String, Class)
+	 * @see #registerParser(TalkerId, String, Class)
 	 */
 	public void unregisterParser(Class<? extends SentenceParser> parser) {
 		for (String key : parsers.keySet()) {
@@ -196,18 +248,25 @@ public final class SentenceFactory {
 				break;
 			}
 		}
+		talkerSpecificParsers.values().removeIf(c -> c == parser);
 	}
 
 	/**
-	 * Creates a new parser instance with specified parameters.
+	 * Creates a new parser instance with specified parameters. A parser
+	 * registered for the combination of <code>talker</code> and
+	 * <code>sid</code> takes precedence over one registered for
+	 * <code>sid</code> alone.
 	 *
+	 * @param talker Talker ID string, e.g. "GP" or "P" for proprietary
+	 *            sentences; need not be a valid {@link TalkerId}
 	 * @param sid Sentence/parser type ID, e.g. "GGA" or "GLL"
 	 * @param param Object to pass as parameter to parser constructor
 	 * @return Sentence parser
 	 */
-	private Sentence createParserImpl(String sid, Object param) {
-
-		if (!hasParser(sid)) {
+	private Sentence createParserImpl(final String talker, String sid, Object param) {
+		final Class<? extends SentenceParser> talkerSpecificParser = talkerSpecificParsers.get(getTalkerSpecificKey(talker, sid));
+		final Class<? extends SentenceParser> c = talkerSpecificParser != null ? talkerSpecificParser : parsers.get(sid);
+		if (c == null) {
 			String msg = String.format("Parser for type '%s' not found", sid);
 			throw new IllegalArgumentException(msg);
 		}
@@ -216,7 +275,6 @@ public final class SentenceFactory {
 		Class<?> klass = param.getClass();
 
 		try {
-			Class<? extends SentenceParser> c = parsers.get(sid);
 			Constructor<? extends SentenceParser> co = c.getConstructor(klass);
 			parser = co.newInstance(param);
 
@@ -237,6 +295,21 @@ public final class SentenceFactory {
 	}
 
 	/**
+	 * Extracts the talker ID string from a sentence the same way as
+	 * {@link TalkerId#parse(String)} does, but without requiring it to be a
+	 * known {@link TalkerId} so that sentences from unknown talkers still
+	 * reach the parser registered for their sentence type.
+	 */
+	private static String parseTalkerStr(final String nmea) {
+		return nmea.startsWith("$P") ? "P" : nmea.substring(1, 3);
+	}
+
+	private static String getTalkerSpecificKey(final String talker, final String type) {
+		// a comma cannot be part of a talker ID or sentence type
+		return talker + "," + type;
+	}
+
+	/**
 	 * Returns the singleton instance of <code>SentenceFactory</code>.
 	 *
 	 * @return SentenceFactory instance
@@ -254,6 +327,7 @@ public final class SentenceFactory {
 	 */
 	public void reset() {
 		parsers = new HashMap<String, Class<? extends SentenceParser>>();
+		talkerSpecificParsers = new HashMap<String, Class<? extends SentenceParser>>();
 		registerParser("APB", APBParser.class);
 		registerParser("ALK", STALKParser.class);
 		registerParser("BOD", BODParser.class);

@@ -16,6 +16,7 @@ import com.sap.sailing.domain.common.DetailType;
 import com.sap.sailing.domain.common.dto.LeaderboardRowDTO;
 import com.sap.sailing.gwt.ui.client.StringMessages;
 import com.sap.sse.common.SortingOrder;
+import com.sap.sse.common.util.Holder;
 import com.sap.sse.gwt.client.celltable.AbstractSortableColumnWithMinMax;
 
 /**
@@ -71,8 +72,8 @@ public abstract class ExpandableSortableColumn<C> extends LeaderboardSortableCol
 
     public ExpandableSortableColumn(LeaderboardPanel<?> leaderboardPanel, boolean enableExpansion, Cell<C> cell,
             SortingOrder preferredSortingOrder, StringMessages stringConstants, String detailHeaderStyle, String detailColumnStyle,
-            List<DetailType> detailSelection, DisplayedLeaderboardRowsProvider displayedLeaderboardRowsProvider) {
-        super(cell, preferredSortingOrder, displayedLeaderboardRowsProvider);
+            List<DetailType> detailSelection) {
+        super(cell, preferredSortingOrder);
         this.queuedToggleRequests = new LinkedList<>();
         this.enableExpansion = enableExpansion;
         this.leaderboardPanel = leaderboardPanel;
@@ -221,9 +222,17 @@ public abstract class ExpandableSortableColumn<C> extends LeaderboardSortableCol
                                         // asynchronously while toggling the columns.
                                         if (insertIndex != -1) {
                                             insertIndex++;
-                                            // for expanding we filter by permissions in order to only show what the user is allowed to see
+                                            // for expanding we filter by permissions in order to only show what the user is allowed to see;
+                                            // Provide the rowsToDisplay lazily because there may just not be any children needing it.
+                                            final Holder<Iterable<LeaderboardRowDTO>> rowsToDisplay = new Holder<>();
+                                            final Iterable<LeaderboardRowDTO> rowsToDisplayLambda = () -> {
+                                                if (rowsToDisplay.value == null) {
+                                                    rowsToDisplay.value = getLeaderboardPanel().getRowsToDisplay().values();
+                                                }
+                                                return rowsToDisplay.value.iterator();
+                                            };
                                             for (AbstractSortableColumnWithMinMax<LeaderboardRowDTO, ?> column : getAllVisibleChildren()) {
-                                                column.updateMinMax();
+                                                column.updateMinMax(rowsToDisplayLambda);
                                                 if (table.getColumnIndex(column) < 0) {
                                                     getLeaderboardPanel().insertColumn(insertIndex++, column);
                                                 }

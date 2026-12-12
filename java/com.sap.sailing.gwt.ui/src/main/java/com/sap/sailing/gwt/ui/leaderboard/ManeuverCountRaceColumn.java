@@ -88,7 +88,7 @@ public class ManeuverCountRaceColumn extends ExpandableSortableColumn<String> im
             StringMessages stringConstants, List<DetailType> maneuverDetailSelection, String headerStyle,
             String columnStylee, String detailHeaderStyle, String detailColumnStyle, DisplayedLeaderboardRowsProvider displayedLeaderboardRowsProvider) {
         super(leaderboardPanel, /* expandable */true /* all legs have details */, new TextCell(), DetailType.NUMBER_OF_MANEUVERS.getDefaultSortingOrder(), 
-                stringConstants, detailHeaderStyle, detailColumnStyle, maneuverDetailSelection, displayedLeaderboardRowsProvider);
+                stringConstants, detailHeaderStyle, detailColumnStyle, maneuverDetailSelection);
         setHorizontalAlignment(ALIGN_CENTER);
         this.stringMessages = stringConstants;
         this.raceNameProvider = raceNameProvider;
@@ -228,8 +228,8 @@ public class ManeuverCountRaceColumn extends ExpandableSortableColumn<String> im
     }
 
     @Override
-    public void updateMinMax() {
-        minmaxRenderer.updateMinMax(getDisplayedLeaderboardRowsProvider().getRowsToDisplay().values());
+    public void updateMinMax(final Iterable<LeaderboardRowDTO> rowsToDisplay) {
+        minmaxRenderer.updateMinMax(rowsToDisplay);
     }
 
     @Override

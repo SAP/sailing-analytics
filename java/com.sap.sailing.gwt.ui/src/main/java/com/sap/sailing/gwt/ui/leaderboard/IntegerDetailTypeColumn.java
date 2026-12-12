@@ -13,7 +13,7 @@ public class IntegerDetailTypeColumn extends DetailTypeColumn<Integer, String, L
 
     protected IntegerDetailTypeColumn(DetailType detailType, DataExtractor<Integer, LeaderboardRowDTO> field, String headerStyle,
             String columnStyle, DisplayedLeaderboardRowsProvider displayedLeaderboardRowsProvider) {
-        super(detailType, field, new TextCell(), headerStyle, columnStyle, displayedLeaderboardRowsProvider);
+        super(detailType, field, new TextCell(), headerStyle, columnStyle);
     }
 
     @Override

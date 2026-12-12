@@ -1,0 +1,12 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: Igtimi Riot Protobuf Messages
+Bundle-SymbolicName: com.sap.sailing.domain.igtimiadapter.protobuf
+Bundle-Version: 1.0.0.qualifier
+Bundle-Vendor: SAP
+Bundle-RequiredExecutionEnvironment: JavaSE-1.8
+Require-Bundle: com.google.protobuf;bundle-version="4.28.3"
+Export-Package: com.igtimi,
+ com.igtimi.timesync.proto
+Bundle-ActivationPolicy: lazy
+Automatic-Module-Name: com.sap.sailing.domain.igtimiadapter.protobuf
