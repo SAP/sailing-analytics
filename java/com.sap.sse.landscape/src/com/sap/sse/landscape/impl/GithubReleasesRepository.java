@@ -400,11 +400,42 @@ public class GithubReleasesRepository extends AbstractReleaseRepository implemen
     }
 
     private static final Pattern nextPagePattern = Pattern.compile(".*<([^<]*)>; rel=\"next\".*");
+    private static final Pattern pageParameterPattern = Pattern.compile("[?&]page=([0-9]+)");
+    private static final Pattern perPageParameterPattern = Pattern.compile("[?&]per_page=([0-9]+)");
+    
+    /**
+     * The GitHub REST API serves only the first 1000 results of a paginated list such as {@code /releases}; requesting a
+     * page beyond that window results in HTTP response code 422 ("Only the first 1000 results are available"), although
+     * the {@code link} header of the last page within the window still advertises a {@code rel="next"} link.
+     */
+    private static final int MAXIMUM_NUMBER_OF_RESULTS_AVAILABLE_THROUGH_PAGINATION = 1000;
+    
+    private static final int GITHUB_DEFAULT_NUMBER_OF_RESULTS_PER_PAGE = 30;
+    
+    /**
+     * Extracts the {@code rel="next"} link from a GitHub {@code link} response header. Should that link point to a page
+     * that starts beyond the {@link #MAXIMUM_NUMBER_OF_RESULTS_AVAILABLE_THROUGH_PAGINATION} results GitHub is willing
+     * to serve, {@code null} is returned, just as if there were no next page, because requesting it would only fail
+     * with HTTP response code 422. As a consequence, releases older than the newest 1000 cannot be enumerated.
+     * 
+     * @return the URL of the next page, or {@code null} if there is no next page that GitHub would deliver
+     */
     String getNextPageURL(String linkHeader) {
         final String result;
         final Matcher m = nextPagePattern.matcher(linkHeader);
         if (m.matches()) {
-            result = m.group(1);
+            final String nextPageURL = m.group(1);
+            final Matcher pageMatcher = pageParameterPattern.matcher(nextPageURL);
+            final Matcher perPageMatcher = perPageParameterPattern.matcher(nextPageURL);
+            final int page = pageMatcher.find() ? Integer.parseInt(pageMatcher.group(1)) : 1;
+            final int perPage = perPageMatcher.find() ? Integer.parseInt(perPageMatcher.group(1)) : GITHUB_DEFAULT_NUMBER_OF_RESULTS_PER_PAGE;
+            if ((long) (page - 1) * perPage >= MAXIMUM_NUMBER_OF_RESULTS_AVAILABLE_THROUGH_PAGINATION) {
+                logger.warning("Not following link to "+nextPageURL+" because GitHub serves only the first "+
+                        MAXIMUM_NUMBER_OF_RESULTS_AVAILABLE_THROUGH_PAGINATION+" results; older releases cannot be enumerated");
+                result = null;
+            } else {
+                result = nextPageURL;
+            }
         } else {
             result = null;
         }
