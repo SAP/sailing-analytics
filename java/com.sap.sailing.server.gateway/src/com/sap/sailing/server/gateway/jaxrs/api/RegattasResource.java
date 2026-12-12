@@ -1995,7 +1995,7 @@ public class RegattasResource extends AbstractSailingServerResource {
         result.put("racecolumn", raceColumn.getName());
         result.put("fleet", fleet.getName());
         result.put("trueLowerboundWindInKnots", windSummary == null ? null : windSummary.getTrueLowerboundWind().getKnots());
-        result.put("trueUppwerboundWindInKnots", windSummary == null ? null : windSummary.getTrueUpperboundWind().getKnots());
+        result.put("trueUpperboundWindInKnots", windSummary == null ? null : windSummary.getTrueUpperboundWind().getKnots());
         result.put("trueWindDirectionInDegrees", windSummary == null ? null : windSummary.getTrueWindDirection().getDegrees());
         return result;
     }
