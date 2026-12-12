@@ -66,6 +66,12 @@ public class TestGithubReleaseRepository {
                 repository.getNextPageURL("<https://api.github.com/repositories/790295432/releases?per_page=100&page=7>; rel=\"prev\", <https://api.github.com/repositories/790295432/releases?per_page=100&page=1>; rel=\"first\""));
     }
     
+    @Test
+    public void testNoLinkToNextPageBeyondFirstThousandResults() {
+        assertNull(
+                repository.getNextPageURL("<https://api.github.com/repositories/790295432/releases?per_page=100&page=9>; rel=\"prev\", <https://api.github.com/repositories/790295432/releases?per_page=100&page=11>; rel=\"next\", <https://api.github.com/repositories/790295432/releases?per_page=100&page=14>; rel=\"last\", <https://api.github.com/repositories/790295432/releases?per_page=100&page=1>; rel=\"first\""));
+    }
+    
     @Disabled("Goes against a harsh GitHub rate limit of 60 requests per hour, so enable only for one-time manual tests")
     @Test
     public void testOldDocker17ReleaseExists() {
