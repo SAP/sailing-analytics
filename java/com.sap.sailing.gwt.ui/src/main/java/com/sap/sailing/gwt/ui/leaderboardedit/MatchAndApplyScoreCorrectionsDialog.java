@@ -272,13 +272,14 @@ public class MatchAndApplyScoreCorrectionsDialog extends DataEntryDialog<BulkSco
                     final MaxPointsReason officialMaxPointsReason = officialCorrectionEntry == null ? null :
                         officialCorrectionEntry.getMaxPointsReason();
                     SafeHtmlBuilder sb = new SafeHtmlBuilder();
-                    // entries not considered "different' in case we haven't got an entry for the competitor/race at all;
+                    // entries not considered "different" in case we haven't got an entry for the competitor/race at all;
                     // those non-existing "entries" will be ignored by getResults anyhow
-                    boolean entriesDiffer = officialCorrectionEntry != null &&
-                           (((officialTotalPoints == null && entry.totalPoints != null) || (officialTotalPoints != null && (entry.totalPoints == null || !Double.valueOf(entry.netPoints).equals(officialTotalPointsWithFactorApplied)))) ||
-                            ((officialTotalPointsWithFactorApplied == null && entry.netPoints != null) || (officialTotalPointsWithFactorApplied != null && (entry.netPoints == null || !Double.valueOf(entry.netPoints).equals(officialTotalPointsWithFactorApplied)))) ||
-                            ((officialMaxPointsReason == null && entry.reasonForMaxPoints != MaxPointsReason.NONE) ||
-                                    officialMaxPointsReason != null && officialMaxPointsReason != entry.reasonForMaxPoints));
+                    final MaxPointsReason officialMaxPointsReasonNormalized = officialMaxPointsReason == null ? MaxPointsReason.NONE : officialMaxPointsReason;
+                    final MaxPointsReason localMaxPointsReasonNormalized = entry.reasonForMaxPoints == null ? MaxPointsReason.NONE : entry.reasonForMaxPoints;
+                    final boolean entriesDiffer = officialCorrectionEntry != null &&
+                           (!Util.equalsWithNull(officialTotalPoints, entry.totalPoints) ||
+                            !Util.equalsWithNull(officialTotalPointsWithFactorApplied, entry.netPoints) ||
+                            officialMaxPointsReasonNormalized != localMaxPointsReasonNormalized);
                     if (entriesDiffer) {
                         sb.appendHtmlConstant("<span style=\"color: #0000FF;\"><b>");
                     }
