@@ -46,6 +46,9 @@ public class SubscriptionWebHookEvent {
     private static final String INVOICE_CUSTOMER_ID = "customer_id";
     private static final String INVOICE_SUBSCRIPTION_ID = "subscription_id";
     private static final String INVOICE_STATUS = "status";
+
+    private static final String PAYMENT_INTENT_JSON_OBJECT = "payment_intent";
+    private static final String PAYMENT_INTENT_CUSTOMER_ID = "customer_id";
     
     private static final String NEXT_BILLING_AT = "next_billing_at";
     private static final String CURRENT_TERM_END = "current_term_end";
@@ -92,10 +95,19 @@ public class SubscriptionWebHookEvent {
         return getJsonValue(content, CUSTOMER_JSON_OBJECT, CUSTOMER_EMAIL);
     }
 
+    /**
+     * Looks for the customer, whose ID is the user name, where the different Chargebee event types carry it: in the
+     * {@code customer} object for most events, in the {@code invoice} object for invoice events, and in the
+     * {@code payment_intent} object for events such as {@code payment_intent_created} that Chargebee emits when a user
+     * opens a hosted checkout page.
+     */
     public String getCustomerId() {
         String customerId = getJsonValue(content, CUSTOMER_JSON_OBJECT, CUSTOMER_ID);
         if (StringUtils.isEmpty(customerId)) {
             customerId = getInvoiceCustomerId();
+        }
+        if (StringUtils.isEmpty(customerId)) {
+            customerId = getJsonValue(content, PAYMENT_INTENT_JSON_OBJECT, PAYMENT_INTENT_CUSTOMER_ID);
         }
         return customerId;
     }
