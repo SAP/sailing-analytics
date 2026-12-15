@@ -253,13 +253,21 @@ public class MatchAndApplyScoreCorrectionsDialog extends DataEntryDialog<BulkSco
             vp.add(this.officialSailIDChoosers.get(competitor));
             vp.add(competitorCheckboxes.get(competitor));
             grid.setWidget(row, column++, vp);
-            LeaderboardRowDTO leaderboardRow = leaderboard.rows.get(competitor);
+            final LeaderboardRowDTO leaderboardRow = leaderboard.rows.get(competitor);
             for (RaceColumnDTO raceColumn : leaderboard.getRaceList()) {
-                LeaderboardEntryDTO entry = leaderboardRow.fieldsByRaceColumnName.get(raceColumn.getName());
+                // The row or its entry may be missing, e.g., if the server failed to compute a single leaderboard
+                // entry and left it empty (see AbstractLeaderboardWithCache.computeDTO); treat it as an empty
+                // local entry so that the official results can still be compared and imported.
+                final LeaderboardEntryDTO entry = leaderboardRow == null || leaderboardRow.fieldsByRaceColumnName == null ? null
+                        : leaderboardRow.fieldsByRaceColumnName.get(raceColumn.getName());
+                final Double localTotalPoints = entry == null ? null : entry.totalPoints;
+                final Double localNetPoints = entry == null ? null : entry.netPoints;
+                final MaxPointsReason localMaxPointsReason = entry == null ? null : entry.reasonForMaxPoints;
+                final boolean localDiscarded = entry != null && entry.discarded;
                 String raceNameOrNumber = getSelectedString(raceNameOrNumberChoosers, raceColumn);
                 VerticalPanel cell = new VerticalPanel();
-                cell.add(new Label(entry.totalPoints+"/"+entry.netPoints+"/"+entry.reasonForMaxPoints+
-                        (entry.discarded?"/discarded":"")));
+                cell.add(new Label(localTotalPoints+"/"+localNetPoints+"/"+localMaxPointsReason+
+                        (localDiscarded?"/discarded":"")));
                 if (officialSailID != null && raceNameOrNumber != null) {
                     ScoreCorrectionEntryDTO officialCorrectionEntry =
                         regattaScoreCorrection.getScoreCorrectionsByRaceNameOrNumber()
@@ -275,10 +283,10 @@ public class MatchAndApplyScoreCorrectionsDialog extends DataEntryDialog<BulkSco
                     // entries not considered "different" in case we haven't got an entry for the competitor/race at all;
                     // those non-existing "entries" will be ignored by getResults anyhow
                     final MaxPointsReason officialMaxPointsReasonNormalized = officialMaxPointsReason == null ? MaxPointsReason.NONE : officialMaxPointsReason;
-                    final MaxPointsReason localMaxPointsReasonNormalized = entry.reasonForMaxPoints == null ? MaxPointsReason.NONE : entry.reasonForMaxPoints;
+                    final MaxPointsReason localMaxPointsReasonNormalized = localMaxPointsReason == null ? MaxPointsReason.NONE : localMaxPointsReason;
                     final boolean entriesDiffer = officialCorrectionEntry != null &&
-                           (!Util.equalsWithNull(officialTotalPoints, entry.totalPoints) ||
-                            !Util.equalsWithNull(officialTotalPointsWithFactorApplied, entry.netPoints) ||
+                           (!Util.equalsWithNull(officialTotalPoints, localTotalPoints) ||
+                            !Util.equalsWithNull(officialTotalPointsWithFactorApplied, localNetPoints) ||
                             officialMaxPointsReasonNormalized != localMaxPointsReasonNormalized);
                     if (entriesDiffer) {
                         sb.appendHtmlConstant("<span style=\"color: #0000FF;\"><b>");
