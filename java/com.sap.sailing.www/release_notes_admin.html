@@ -23,6 +23,17 @@
         <div class="mainContent">
           <h2 class="releaseHeadline">Release Notes - Administration Console</h2>
           <div class="innerContent">
+          <h2 class="articleSubheadline">December 2026</h2>
+          <ul class="bulletList">
+                <li>The Chargebee subscription webhook now acknowledges event types it does not handle, such as
+                    <code>payment_intent_created</code>, which Chargebee emits when a user opens a checkout page.
+                    Previously, the server denied such events because it could not find the customer in their
+                    payload. Chargebee then counted each one as a failed delivery and retried it up to seven times
+                    over several days, causing warnings in the server log and possibly webhook failure notification
+                    emails. To reduce traffic, the
+                    webhook's "Events to Send" setting in Chargebee can be restricted to the subscription, payment,
+                    invoice and customer-deletion events that the server processes.</li>
+          </ul>
           <h2 class="articleSubheadline">November 2026</h2>
           <ul class="bulletList">
                 <li>Fixed a race-loading deadlock involving race-log or regatta-log attachment and loading-status
