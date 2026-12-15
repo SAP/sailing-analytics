@@ -18,9 +18,9 @@
  * You should have received a copy of the GNU Lesser General Public License
  * along with Java Marine API. If not, see <http://www.gnu.org/licenses/>.
  */
-package com.sap.sailing.nmeaconnector.impl;
+package com.sap.sailing.nmeaconnector.sentences.impl;
 
-import com.sap.sailing.nmeaconnector.GLCSentence;
+import com.sap.sailing.nmeaconnector.sentences.GLCSentence;
 
 import net.sf.marineapi.nmea.parser.SentenceParser;
 import net.sf.marineapi.nmea.sentence.TalkerId;

@@ -6,7 +6,7 @@ git@github.com:igtimi/go-igtimi.git. There, in the proto/ folder the message typ
 
 Use the compiler like this:
 
-        protoc --java_out={your-git-root}/java/com.sap.sailing.domain.igtimiadapter/protobuf_generated/ com/igtimi/*.proto
+        protoc --java_out={your-git-root}/java/com.sap.sailing.domain.igtimiadapter.protobuf/protobuf_generated/ com/igtimi/*.proto
 
 The resulting files show hundreds of warnings based on unused identifiers, unnecessary warning
 suppressions, and the like. We have adjusted the generated files manually to comply with our
