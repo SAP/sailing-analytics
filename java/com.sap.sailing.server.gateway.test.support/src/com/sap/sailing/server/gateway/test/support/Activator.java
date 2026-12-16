@@ -4,6 +4,7 @@ import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 import org.osgi.util.tracker.ServiceTracker;
 
+import com.sap.sailing.domain.common.ScoreCorrectionProvider;
 import com.sap.sse.branding.BrandingConfigurationService;
 import com.sap.sse.util.ServiceTrackerFactory;
 
@@ -15,6 +16,7 @@ public class Activator implements BundleActivator {
     public void start(BundleContext context) throws Exception {
         INSTANCE = this;
         brandingConfigurationServiceTracker = ServiceTrackerFactory.createAndOpen(context, BrandingConfigurationService.class);
+        context.registerService(ScoreCorrectionProvider.class, new ScoreCorrectionFixtureProvider(), /* properties */ null);
     }
 
     static BrandingConfigurationService getBrandingConfigurationService() {

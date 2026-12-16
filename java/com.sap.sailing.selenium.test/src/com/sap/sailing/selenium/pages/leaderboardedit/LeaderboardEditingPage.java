@@ -46,6 +46,13 @@ public class LeaderboardEditingPage extends HostPage {
     public LeaderboardTable getLeaderboardTable() {
         return new LeaderboardTable(this.driver, findElementBySeleniumId(context, "LeaderboardCellTable"));
     }
+
+    public ResultSelectionAndApplyDialogPO importOfficialResults() {
+        clickWhenInteractable(() -> findElementBySeleniumId("ImportOfficialResultsAnchor"));
+        waitForElementBySeleniumId(driver, "ResultSelectionAndApplyDialog", DEFAULT_WAIT_TIMEOUT_SECONDS);
+        return new ResultSelectionAndApplyDialogPO(driver,
+                findElementBySeleniumId(driver, "ResultSelectionAndApplyDialog"));
+    }
     
     @Override
     protected void initElements() {
