@@ -47,7 +47,7 @@ public class ChargebeeWebHookHandler extends SubscriptionWebHookHandler {
             }
         } catch (Exception e) {
             logger.log(Level.SEVERE, "Failed to proccess Chargebee subscription webhook event "
-                    + (event != null ? event.getEventType().getName() : ""), e);
+                    + (event != null && event.getEventType() != null ? event.getEventType().getName() : ""), e);
             sendFail(response);
         }
     }
