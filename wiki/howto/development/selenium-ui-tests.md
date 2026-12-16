@@ -107,6 +107,27 @@ Since a full Maven build needs some time, you can also execute the tests in the 
 
 For a more practical example of how to write page objects and test you should take a look at the [[tutorial|wiki/howto/misc/ui-tests-tutorial]].
 
+## Result-import regression
+
+`com.sap.sailing.selenium.test.leaderboardedit.TestScoreCorrectionImport` runs in
+the Selenium module's normal Maven `integration-test` phase. It covers the
+weighted-score and discarded-score regressions from bugs 5857 and 6376 through
+the actual GWT import dialog, rather than calling the comparison helper directly.
+
+The test clears `winddbTest`, installs a synthetic leaderboard through the
+test-support servlet, and selects the bundled XRR document from the test-support
+provider. The provider uses the production XRR importer with a fixed document
+source. No external race tracking or published result service is needed. The
+fixture has an ordinary race, a factor-two one-stays-one race, and a double-points
+medal race. It checks displayed total/net points and highlights, then separately
+applies all results and reloads the page to verify inverse scaling during saving.
+The successful round trip keeps 29 weighted points at 29, and 10 medal points at 10.
+
+For local execution, start the `winddbTest` server and compile or serve the
+`LeaderboardEditing` GWT module as described above, then run
+this class with the Selenium environment configuration for that server. The
+test-support bundle must be enabled, as it is in the Maven Selenium configuration.
+
 ## Running Selenium tests on IE11
 
 You need IEDriverServer.exe to successfully run selenium tests using IE 11. The download is listed on the official Selenium download page: https://www.seleniumhq.org/download/
