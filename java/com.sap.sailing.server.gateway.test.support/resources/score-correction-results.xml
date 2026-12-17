@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic published, weighted scores for TestScoreCorrectionImport. No external result service is needed. -->
+<SailingXRR Type="SailingXRR" Version="1.3" Date="2026-12-16" Time="12:00:00">
+  <Boat BoatID="b1" SailNumber="GER 1" BoatName="Equal weighted scores"/>
+  <Boat BoatID="b2" SailNumber="GER 2" BoatName="Different discarded weighted score"/>
+  <Boat BoatID="b3" SailNumber="GER 3" BoatName="Different reason"/>
+  <Boat BoatID="b4" SailNumber="GER 4" BoatName="Different counted weighted score"/>
+  <Boat BoatID="b5" SailNumber="GER 5" BoatName="Different discarded ordinary score"/>
+  <Team TeamID="t1" BoatID="b1" NOC="GER" TeamName="GER 1"/>
+  <Team TeamID="t2" BoatID="b2" NOC="GER" TeamName="GER 2"/>
+  <Team TeamID="t3" BoatID="b3" NOC="GER" TeamName="GER 3"/>
+  <Team TeamID="t4" BoatID="b4" NOC="GER" TeamName="GER 4"/>
+  <Team TeamID="t5" BoatID="b5" NOC="GER" TeamName="GER 5"/>
+  <Event EventID="e1" Title="ScoreCorrectionImportTest">
+    <Race RaceID="r1" RaceNumber="1" RaceName="R1"/>
+    <Race RaceID="r2" RaceNumber="2" RaceName="R2"/>
+    <Race RaceID="r3" RaceNumber="3" RaceName="M"/>
+    <Division DivisionID="d1" Title="Laser" IFClassID="Laser">
+      <RaceResult RaceID="r1" TeamID="t1" RacePoints="1" Discard="false"/>
+      <RaceResult RaceID="r2" TeamID="t1" RacePoints="29" Discard="true" ScoreCode="DNF"/>
+      <RaceResult RaceID="r3" TeamID="t1" RacePoints="10" Discard="false"/>
+      <RaceResult RaceID="r1" TeamID="t2" RacePoints="1" Discard="false"/>
+      <RaceResult RaceID="r2" TeamID="t2" RacePoints="27" Discard="true"/>
+      <RaceResult RaceID="r3" TeamID="t2" RacePoints="10" Discard="false"/>
+      <RaceResult RaceID="r1" TeamID="t3" RacePoints="1" Discard="false"/>
+      <RaceResult RaceID="r2" TeamID="t3" RacePoints="29" Discard="true" ScoreCode="DNS"/>
+      <RaceResult RaceID="r3" TeamID="t3" RacePoints="10" Discard="false"/>
+      <RaceResult RaceID="r1" TeamID="t4" RacePoints="5" Discard="true"/>
+      <RaceResult RaceID="r2" TeamID="t4" RacePoints="3" Discard="false"/>
+      <RaceResult RaceID="r3" TeamID="t4" RacePoints="10" Discard="false"/>
+      <RaceResult RaceID="r1" TeamID="t5" RacePoints="16" Discard="true"/>
+      <RaceResult RaceID="r2" TeamID="t5" RacePoints="1" Discard="false"/>
+      <RaceResult RaceID="r3" TeamID="t5" RacePoints="10" Discard="false"/>
+    </Division>
+  </Event>
+</SailingXRR>

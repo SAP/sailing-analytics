@@ -774,6 +774,7 @@ public class EditableLeaderboardPanel extends LeaderboardPanel<EditableLeaderboa
         suppressedCompetitorsTable = createSuppressedCompetitorsTable();
         final ImageResource importIcon = resources.importIcon();
         final Anchor importAnchor = new Anchor(AbstractImagePrototype.create(importIcon).getSafeHtml());
+        importAnchor.ensureDebugId("ImportOfficialResultsAnchor");
         getRefreshAndSettingsPanel().insert(importAnchor, 0);
         importAnchor.setTitle(stringMessages.importOfficialResults());
         importAnchor.addClickHandler(new ClickHandler() {

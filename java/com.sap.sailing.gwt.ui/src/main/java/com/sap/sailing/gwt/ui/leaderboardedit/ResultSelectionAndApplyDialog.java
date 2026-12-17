@@ -56,6 +56,7 @@ public class ResultSelectionAndApplyDialog extends DataEntryDialog<Util.Triple<S
         super(stringMessages.importOfficialResults(), null, stringMessages.ok(), stringMessages.cancel(), new Validator(stringMessages),
                 new Callback(sailingServiceWrite, leaderboardPanel, errorReporter, stringMessages));
         this.sailingService = sailingServiceWrite;
+        ensureDebugId("ResultSelectionAndApplyDialog");
         this.stringMessages = stringMessages;
         this.errorReporter = errorReporter;
         this.boatClass = leaderboardPanel.getLeaderboard().getBoatClass();
@@ -63,6 +64,8 @@ public class ResultSelectionAndApplyDialog extends DataEntryDialog<Util.Triple<S
         this.scoreCorrections = new LinkedHashMap<String, Util.Pair<String, Util.Pair<String, Date>>>();
         scoreCorrectionProviderListBox = createListBox(/* isMultipleSelect */ false);
         scoreCorrectionListBox = createListBox(/* isMultipleSelect */ false);
+        scoreCorrectionProviderListBox.ensureDebugId("ScoreCorrectionProviderListBox");
+        scoreCorrectionListBox.ensureDebugId("ScoreCorrectionResultsListBox");
         scoreCorrectionListBox.setVisible(false);
         busyIndicator = new SimpleBusyIndicator();
         scoreCorrectionProviderListBox.addChangeHandler(new ChangeHandler() {

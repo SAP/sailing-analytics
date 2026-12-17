@@ -51,4 +51,12 @@
     <servlet-name>WhitelabelSwitchServlet</servlet-name>
     <url-pattern>/switch/whitelabel/*</url-pattern>
   </servlet-mapping>
+  <servlet>
+    <servlet-name>ScoreCorrectionFixtureServlet</servlet-name>
+    <servlet-class>com.sap.sailing.server.gateway.test.support.ScoreCorrectionFixtureServlet</servlet-class>
+  </servlet>
+  <servlet-mapping>
+    <servlet-name>ScoreCorrectionFixtureServlet</servlet-name>
+    <url-pattern>/score-correction-fixture</url-pattern>
+  </servlet-mapping>
 </web-app>
