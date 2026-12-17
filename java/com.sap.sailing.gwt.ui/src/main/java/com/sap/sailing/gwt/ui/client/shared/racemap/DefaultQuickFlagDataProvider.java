@@ -31,12 +31,12 @@ public class DefaultQuickFlagDataProvider extends AbstractQuickFlagDataProvider 
     }
 
     @Override
-    public void quickSpeedsInKnotsReceivedFromServer(Map<String, Double> quickSpeedsFromServerInKnotsByCompetitorIdAsString, Map<String, CompetitorDTO> competitorsByIdAsString) {
+    public void quickSpeedsInKnotsReceivedFromServer(final Map<String, Double> quickSpeedsFromServerInKnotsByCompetitorIdAsString, final Map<String, CompetitorDTO> competitorsByIdAsString) {
         final Map<String, Double> oldQuickSpeedsFromServerInKnots = this.currentQuickSpeedsInKnotsFromServerByCompetitorIdAsString;
         this.currentQuickSpeedsInKnotsFromServerByCompetitorIdAsString = Util.nullToEmptyMap(quickSpeedsFromServerInKnotsByCompetitorIdAsString);
         for (final Entry<String, Double> e : currentQuickSpeedsInKnotsFromServerByCompetitorIdAsString.entrySet()) {
             final Double oldQuickSpeedInKnots = oldQuickSpeedsFromServerInKnots.get(e.getKey());
-            if (Util.equalsWithNull(oldQuickSpeedInKnots, e.getValue())) {
+            if (!Util.equalsWithNull(oldQuickSpeedInKnots, e.getValue())) {
                 notifyListenersSpeedInKnotsChanged(competitorsByIdAsString.get(e.getKey()), e.getValue());
             }
         }

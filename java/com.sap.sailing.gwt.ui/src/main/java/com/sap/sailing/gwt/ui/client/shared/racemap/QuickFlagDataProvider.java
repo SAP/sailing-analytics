@@ -57,15 +57,15 @@ public interface QuickFlagDataProvider {
     void quickRanksReceivedFromServer(Map<String, QuickRankDTO> quickRanksFromServer);
 
     /**
-     * The strategy may or may not use this quick speeds information provided directly from the server. This information
-     * may have been provided with some delay and may be slightly inconsistent with a {@link LeaderboardDTO leaderboard}
-     * that was delivered through a different channel. Therefore, a strategy that has access to a current
-     * {@link LeaderboardDTO leaderboard} should ignore this call if it already has quick ranks information available
-     * from a leaderboard.
+     * Updates fallback speeds derived from server-provided GPS tracks. The map selects/interpolates fixes from
+     * {@link FixesAndTails} for the displayed time, including when those fixes were already cached and no new
+     * track data arrived. A strategy with an actively updating {@link LeaderboardDTO leaderboard} may prefer its
+     * race-level speeds. When the leaderboard tab is closed and its updates stop, these fallback speeds keep
+     * the competitor overlays updating with the tracks.
      * 
      * @param quickSpeedsFromServerInKnotsByCompetitorIdAsString
-     *            keys are the {@link CompetitorDTO#getIdAsString() competitor IDs as string}, values are current speeds
-     *            of competitors provided in knots (nautical miles per hour)
+     *            keys are the {@link CompetitorDTO#getIdAsString() competitor IDs as string}, values are speeds
+     *            at the displayed time in knots (nautical miles per hour); a null value clears an unavailable speed
      */
     void quickSpeedsInKnotsReceivedFromServer(Map<String, Double> quickSpeedsFromServerInKnotsByCompetitorIdAsString, Map<String, CompetitorDTO> competitorsByIdAsString);
 
