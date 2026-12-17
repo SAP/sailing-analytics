@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -23,9 +22,13 @@ import com.sap.sailing.domain.common.dto.LeaderboardRowDTO;
 import com.sap.sailing.domain.common.dto.LegEntryDTO;
 import com.sap.sailing.domain.common.dto.RaceColumnDTO;
 import com.sap.sailing.gwt.ui.client.RaceCompetitorSelectionModel;
+import com.sap.sailing.gwt.ui.client.shared.racemap.CompetitorInfoOverlays.DisplayedSpeed;
 import com.sap.sailing.gwt.ui.client.shared.racemap.QuickFlagDataProvider.QuickFlagDataListener;
 import com.sap.sailing.gwt.ui.raceboard.QuickFlagDataFromLeaderboardDTOProvider;
+import com.sap.sailing.gwt.ui.shared.GPSFixDTOWithSpeedWindTackAndLegType;
 import com.sap.sailing.gwt.ui.shared.QuickRankDTO;
+import com.sap.sailing.gwt.ui.shared.SpeedWithBearingDTO;
+import com.sap.sailing.gwt.ui.shared.WindDTO;
 import com.sap.sse.common.impl.DegreeBearingImpl;
 import com.sap.sse.common.impl.KnotSpeedWithBearingImpl;
 
@@ -41,6 +44,9 @@ public class QuickFlagSpeedTest {
     private final CompetitorDTO competitor = createCompetitor();
     private final RegattaAndRaceIdentifier race = new RegattaNameAndRaceName("Regatta", "Race");
     private final List<Double> notifications = new ArrayList<>();
+    private final DisplayedSpeed displayedSpeed = new DisplayedSpeed();
+    private GPSFixDTOWithSpeedWindTackAndLegType displayedFix;
+    private int fallbackLookups;
 
     @Test
     public void preStartSpeedDoesNotRequireLegDetailsOrRanking() throws Exception {
@@ -56,14 +62,14 @@ public class QuickFlagSpeedTest {
     @Test
     public void raceSpeedTakesPrecedenceOverLegSpeedAndGpsFallback() throws Exception {
         final QuickFlagDataFromLeaderboardDTOProvider provider = createProvider();
-        updateFallback(provider, /* knots */ 3.0);
+        updatePosition(/* knots */ 3.0);
         final LeaderboardDTO leaderboard = leaderboard(/* speedInKnots */ 7.0, /* ranked */ true);
         final LegEntryDTO leg = new LegEntryDTO();
         leg.started = true;
         leg.currentSpeedOverGroundInKnots = 15.0;
         entry(leaderboard).legDetails = Collections.singletonList(leg);
         provider.updateFlagData(leaderboard);
-        updateFallback(provider, /* knots */ 4.0);
+        updatePosition(/* knots */ 4.0);
         assertSpeed(provider, /* expected */ 7.0);
         leg.finished = true;
         entry(leaderboard).currentSpeedAndCourseOverGround = speed(/* knots */ 2.0);
@@ -85,10 +91,11 @@ public class QuickFlagSpeedTest {
         final QuickFlagDataFromLeaderboardDTOProvider provider = createProvider();
         final LeaderboardDTO leaderboard = leaderboard(/* speedInKnots */ 7.0, /* ranked */ false);
         provider.updateFlagData(leaderboard);
-        updateFallback(provider, /* knots */ 4.0);
+        updatePosition(/* knots */ 4.0);
         provider.setLeaderboardNotCurrentlyUpdating(true);
         assertSpeed(provider, /* expected */ 4.0);
-        updateFallback(provider, /* knots */ 5.0);
+        assertEquals(/* expected */ 4.0, notifications.get(notifications.size() - 1), /* delta */ 0.000001);
+        updatePosition(/* knots */ 5.0);
         assertSpeed(provider, /* expected */ 5.0);
         provider.updateFlagData(leaderboard);
         assertSpeed(provider, /* expected */ 5.0);
@@ -104,34 +111,88 @@ public class QuickFlagSpeedTest {
         final QuickFlagDataFromLeaderboardDTOProvider provider = createProvider();
         final LeaderboardDTO leaderboard = leaderboard(/* speedInKnots */ 7.0, /* ranked */ true);
         provider.updateFlagData(leaderboard);
-        updateFallback(provider, /* knots */ 4.0);
+        updatePosition(/* knots */ 4.0);
         entry(leaderboard).currentSpeedAndCourseOverGround = null;
         provider.updateFlagData(leaderboard);
         assertSpeed(provider, /* expected */ 4.0);
-        updateFallback(provider, /* knots */ null);
-        assertNull(provider.getQuickSpeedsInKnots(competitor));
-        assertNull(notifications.get(notifications.size() - 1));
+        assertEquals(/* expected */ 4.0, notifications.get(notifications.size() - 1), /* delta */ 0.000001);
+        updatePosition(/* knots */ null);
+        assertNull(provider.getQuickSpeedsInKnots(competitor, this::getFallbackSpeed));
+        assertNull(displayedSpeed.getSpeedInKnots());
     }
 
     @Test
     public void switchingBackToUnrankedPreStartDataDiscardsOldLeaderboardSpeed() throws Exception {
         final QuickFlagDataFromLeaderboardDTOProvider provider = createProvider();
         provider.updateFlagData(leaderboard(/* speedInKnots */ 7.0, /* ranked */ true));
-        updateFallback(provider, /* knots */ 4.0);
+        updatePosition(/* knots */ 4.0);
         provider.updateFlagData(leaderboard(/* speedInKnots */ null, /* ranked */ false));
         assertSpeed(provider, /* expected */ 4.0);
     }
 
     @Test
-    public void defaultProviderNotifiesChangedSpeedsAndClearsMissingSpeed() {
+    public void defaultProviderUsesDisplayedFixAndClearsMissingSpeed() {
         final DefaultQuickFlagDataProvider provider = new DefaultQuickFlagDataProvider();
         listen(provider);
-        updateFallback(provider, /* knots */ 3.0);
-        updateFallback(provider, /* knots */ 5.0);
-        updateFallback(provider, /* knots */ 5.0);
-        updateFallback(provider, /* knots */ null);
-        assertEquals(Arrays.asList(/* a */ 3.0, /* a */ 5.0, /* a */ null), notifications);
-        assertNull(provider.getQuickSpeedsInKnots(competitor));
+        updatePosition(/* knots */ 3.0);
+        assertSpeed(provider, /* expected */ 3.0);
+        updatePosition(/* knots */ 5.0);
+        assertSpeed(provider, /* expected */ 5.0);
+        updatePosition(/* knots */ null);
+        assertNull(provider.getQuickSpeedsInKnots(competitor, this::getFallbackSpeed));
+        assertNull(displayedSpeed.getSpeedInKnots());
+    }
+
+    @Test
+    public void leaderboardSpeedNeverEvaluatesFallback() throws Exception {
+        final QuickFlagDataFromLeaderboardDTOProvider provider = createProvider();
+        provider.updateFlagData(leaderboard(/* speedInKnots */ 7.0, /* ranked */ false));
+        updatePosition(/* knots */ 4.0);
+        assertSpeed(provider, /* expected */ 7.0);
+        updatePosition(/* knots */ 5.0);
+        assertSpeed(provider, /* expected */ 7.0);
+        assertEquals(/* expected */ 0, fallbackLookups);
+    }
+
+    @Test
+    public void pausedSourceSwitchUsesLastDisplayedFixWithoutFallbackLookup() throws Exception {
+        final QuickFlagDataFromLeaderboardDTOProvider provider = createProvider();
+        final LeaderboardDTO leaderboard = leaderboard(/* speedInKnots */ 7.0, /* ranked */ false);
+        provider.updateFlagData(leaderboard);
+        updatePosition(/* knots */ 4.0);
+        // Replay stops here: neither another position update nor a fallback getter is needed to change the label.
+        provider.setLeaderboardNotCurrentlyUpdating(true);
+        assertEquals(/* expected */ 4.0, displayedSpeed.getSpeedInKnots(), /* delta */ 0.000001);
+        assertEquals(/* expected */ 4.0, notifications.get(notifications.size() - 1), /* delta */ 0.000001);
+        provider.updateFlagData(leaderboard);
+        assertEquals(/* expected */ 4.0, displayedSpeed.getSpeedInKnots(), /* delta */ 0.000001);
+        provider.setLeaderboardNotCurrentlyUpdating(false);
+        provider.updateFlagData(leaderboard);
+        assertEquals(/* expected */ 7.0, displayedSpeed.getSpeedInKnots(), /* delta */ 0.000001);
+        assertEquals(/* expected */ 0, fallbackLookups);
+    }
+
+    @Test
+    public void missingSpeedEvaluatesFallbackOnlyWhenRequested() throws Exception {
+        final QuickFlagDataFromLeaderboardDTOProvider provider = createProvider();
+        provider.updateFlagData(leaderboard(/* speedInKnots */ null, /* ranked */ false));
+        updatePosition(/* knots */ 4.0);
+        assertEquals(/* expected */ 0, fallbackLookups);
+        assertSpeed(provider, /* expected */ 4.0);
+        assertEquals(/* expected */ 1, fallbackLookups);
+    }
+
+    @Test
+    public void newlyCreatedOverlayUsesItsPositionFixUntilLeaderboardSpeedArrives() {
+        updatePosition(/* knots */ 4.0);
+        final DisplayedSpeed newlyCreated = new DisplayedSpeed();
+        newlyCreated.setPreferredSpeedInKnots(new DefaultQuickFlagDataProvider().getQuickSpeedsInKnots(competitor));
+        newlyCreated.setPositionFix(displayedFix);
+        assertEquals(/* expected */ 4.0, newlyCreated.getSpeedInKnots(), /* delta */ 0.000001);
+        newlyCreated.setPreferredSpeedInKnots(/* preferredSpeedInKnots */ 7.0);
+        assertEquals(/* expected */ 7.0, newlyCreated.getSpeedInKnots(), /* delta */ 0.000001);
+        newlyCreated.setPreferredSpeedInKnots(/* preferredSpeedInKnots */ null);
+        assertEquals(/* expected */ 4.0, newlyCreated.getSpeedInKnots(), /* delta */ 0.000001);
     }
 
     private QuickFlagDataFromLeaderboardDTOProvider createProvider() throws Exception {
@@ -154,19 +215,28 @@ public class QuickFlagSpeedTest {
             @Override
             public void speedInKnotsChanged(final CompetitorDTO updatedCompetitor, final Double quickSpeedInKnots) {
                 assertEquals(competitor.getIdAsString(), updatedCompetitor.getIdAsString());
-                notifications.add(quickSpeedInKnots);
+                displayedSpeed.setPreferredSpeedInKnots(quickSpeedInKnots);
+                notifications.add(displayedSpeed.getSpeedInKnots());
             }
         });
     }
 
-    private void updateFallback(final QuickFlagDataProvider provider, final Double knots) {
-        provider.quickSpeedsInKnotsReceivedFromServer(Collections.singletonMap(competitor.getIdAsString(), knots),
-                Collections.singletonMap(competitor.getIdAsString(), competitor));
+    private void updatePosition(final Double knots) {
+        displayedFix = new GPSFixDTOWithSpeedWindTackAndLegType(new Date(/* date */ 1000), /* position */ null,
+                knots == null ? null : new SpeedWithBearingDTO(knots, /* bearingInDegrees */ 90),
+                /* optionalTrueHeading */ null, /* wind */ (WindDTO) null, /* tack */ null,
+                /* legType */ null, /* extrapolated */ false);
+        displayedSpeed.setPositionFix(displayedFix);
+    }
+
+    private Double getFallbackSpeed() {
+        fallbackLookups++;
+        return displayedFix == null || displayedFix.speedWithBearing == null ? null : displayedFix.speedWithBearing.speedInKnots;
     }
 
     private void assertSpeed(final QuickFlagDataProvider provider, final double expected) {
-        assertEquals(expected, provider.getQuickSpeedsInKnots(competitor), /* delta */ 0.000001);
-        assertEquals(expected, notifications.get(notifications.size() - 1), /* delta */ 0.000001);
+        assertEquals(expected, provider.getQuickSpeedsInKnots(competitor, this::getFallbackSpeed), /* delta */ 0.000001);
+        assertEquals(expected, displayedSpeed.getSpeedInKnots(), /* delta */ 0.000001);
     }
 
     private LeaderboardDTO leaderboard(final Double speedInKnots, final boolean ranked) {

@@ -14,6 +14,7 @@ import com.sap.sailing.gwt.ui.client.StringMessages;
 import com.sap.sailing.gwt.ui.client.shared.racemap.QuickFlagDataProvider.QuickFlagDataListener;
 import com.sap.sailing.gwt.ui.shared.GPSFixDTOWithSpeedWindTackAndLegType;
 import com.sap.sailing.gwt.ui.shared.QuickRankDTO;
+import com.sap.sse.common.Util;
 
 /**
  * Manages the collection of all {@link CompetitorInfoOverlay} objects shown in the {@link RaceMap}. In particular, it
@@ -24,8 +25,10 @@ import com.sap.sailing.gwt.ui.shared.QuickRankDTO;
  * <p>
  * 
  * Competitor positions are expected to be explicitly announced by calling
- * {@link #updatePosition(CompetitorWithBoatDTO, GPSFixDTOWithSpeedWindTackAndLegType, long)} in case new position data is
- * known.
+ * {@link #updatePosition(CompetitorDTO, GPSFixDTOWithSpeedWindTackAndLegType, long, Double)} in case new position data is
+ * known. That same fix provides fallback speed when the flag data provider has no preferred speed. Keeping the
+ * displayed fix allows a source change, such as closing the leaderboard during paused replay, to update the text
+ * immediately without another track-cache search or interpolation.
  * 
  * @author Axel Uhl (d043530)
  *
@@ -44,9 +47,39 @@ public class CompetitorInfoOverlays implements QuickFlagDataListener {
     private final Map<String, Integer> ranks;
     
     /**
-     * keys are the competitor IDs as strings
+     * Speed sources for visible overlays only; keys are the competitor IDs as strings.
      */
-    private final Map<String, Double> speedsInKnots;
+    private final Map<String, DisplayedSpeed> speedsInKnots;
+
+    /**
+     * Speed sources for one displayed information overlay. {@link #setPositionFix(GPSFixDTOWithSpeedWindTackAndLegType)}
+     * receives the fix already selected for its position, so retaining it adds no GPS lookup or interpolation.
+     * {@link #setPreferredSpeedInKnots(Double)} accepts provider notifications; null withdraws the preferred speed
+     * and immediately exposes the displayed fix's speed, even when replay is paused. The fallback is read only
+     * when needed, and an unavailable GPS speed remains unavailable rather than retaining an older value.
+     */
+    static class DisplayedSpeed {
+        private Double preferredSpeedInKnots;
+        private GPSFixDTOWithSpeedWindTackAndLegType positionFix;
+
+        void setPositionFix(final GPSFixDTOWithSpeedWindTackAndLegType positionFix) {
+            this.positionFix = positionFix;
+        }
+
+        void setPreferredSpeedInKnots(final Double preferredSpeedInKnots) {
+            this.preferredSpeedInKnots = preferredSpeedInKnots;
+        }
+
+        Double getSpeedInKnots() {
+            final Double result;
+            if (preferredSpeedInKnots != null) {
+                result = preferredSpeedInKnots;
+            } else {
+                result = positionFix == null || positionFix.speedWithBearing == null ? null : positionFix.speedWithBearing.speedInKnots;
+            }
+            return result;
+        }
+    }
 
     private final StringMessages stringMessages;
     
@@ -58,15 +91,19 @@ public class CompetitorInfoOverlays implements QuickFlagDataListener {
         this.raceMap = raceMap;
     }
     
-    public CompetitorInfoOverlay createCompetitorInfoOverlay(int zIndex, final CompetitorDTO competitorDTO,
-            GPSFixDTOWithSpeedWindTackAndLegType gpsFixDTO, Integer rank, Double speed, long timeForPositionTransitionMillis) {
-        CompetitorInfoOverlay result = new CompetitorInfoOverlay(raceMap.getMap(), zIndex,
+    public CompetitorInfoOverlay createCompetitorInfoOverlay(final int zIndex, final CompetitorDTO competitorDTO,
+            final GPSFixDTOWithSpeedWindTackAndLegType gpsFixDTO, final Integer rank, final Double speed, final long timeForPositionTransitionMillis) {
+        final CompetitorInfoOverlay result = new CompetitorInfoOverlay(raceMap.getMap(), zIndex,
                 raceMap.getCompetitorSelection().getColor(competitorDTO, raceMap.getRaceIdentifier()),
                 /* info text */ "", raceMap.getCoordinateSystem());
         competitorInfoOverlays.put(competitorDTO.getIdAsString(), result);
-        updatePosition(competitorDTO, gpsFixDTO, timeForPositionTransitionMillis);
-        updateFlagData(competitorDTO, rank, speed);
+        final DisplayedSpeed displayedSpeed = new DisplayedSpeed();
+        displayedSpeed.setPreferredSpeedInKnots(speed);
+        displayedSpeed.setPositionFix(gpsFixDTO);
+        speedsInKnots.put(competitorDTO.getIdAsString(), displayedSpeed);
+        ranks.put(competitorDTO.getIdAsString(), rank);
         result.setInfoText(createInfoText(competitorDTO));
+        updatePosition(competitorDTO, gpsFixDTO, timeForPositionTransitionMillis, speed);
         return result;
     }
     
@@ -95,21 +132,9 @@ public class CompetitorInfoOverlays implements QuickFlagDataListener {
         return competitorInfoOverlays.values();
     }
     
-    /**
-     * Updates {@link #ranks} and {@link speed} and re-draws the corresponding overlay
-     */
-    private void updateFlagData(CompetitorDTO competitorDTO, Integer rank, Double speedInKnots) {
-        CompetitorInfoOverlay overlay = competitorInfoOverlays.get(competitorDTO.getIdAsString());
-        if (overlay != null) {
-            ranks.put(competitorDTO.getIdAsString(), rank);
-            speedsInKnots.put(competitorDTO.getIdAsString(), speedInKnots);
-            overlay.setInfoText(createInfoText(competitorDTO));
-            overlay.draw();
-        }
-    }
-    
-    private Double getLastSpeedInKnots(CompetitorDTO competitorDTO) {
-        return speedsInKnots.get(competitorDTO.getIdAsString());
+    private Double getLastSpeedInKnots(final CompetitorDTO competitorDTO) {
+        final DisplayedSpeed speed = speedsInKnots.get(competitorDTO.getIdAsString());
+        return speed == null ? null : speed.getSpeedInKnots();
     }
 
     public void removeTransitions() {
@@ -119,14 +144,23 @@ public class CompetitorInfoOverlays implements QuickFlagDataListener {
     }
     
     /**
-     * Updates the competitor's position data and and, if the competitor has an overlay managed by this instance,
+     * Updates the competitor's position data and, if the competitor has an overlay managed by this instance,
      * adjusts the overlay's position on the map using the transition timeout specified by
-     * {@code timeForPositionTransitionMillis}.
+     * {@code timeForPositionTransitionMillis}. Reuses the supplied fix for fallback speed; only a changed effective
+     * speed requires rebuilding the text. No additional cached-fix selection is necessary.
+     * The preferred speed is supplied again to account for a replaced flag data provider as well as its notifications.
      */
-    public void updatePosition(CompetitorDTO competitorDTO, GPSFixDTOWithSpeedWindTackAndLegType gpsFixDTO,
-            long timeForPositionTransitionMillis) {
-        CompetitorInfoOverlay overlay = competitorInfoOverlays.get(competitorDTO.getIdAsString());
+    public void updatePosition(final CompetitorDTO competitorDTO, final GPSFixDTOWithSpeedWindTackAndLegType gpsFixDTO,
+            final long timeForPositionTransitionMillis, final Double preferredSpeedInKnots) {
+        final CompetitorInfoOverlay overlay = competitorInfoOverlays.get(competitorDTO.getIdAsString());
         if (overlay != null) {
+            final DisplayedSpeed speed = speedsInKnots.get(competitorDTO.getIdAsString());
+            final Double oldSpeed = speed.getSpeedInKnots();
+            speed.setPositionFix(gpsFixDTO);
+            speed.setPreferredSpeedInKnots(preferredSpeedInKnots);
+            if (!Util.equalsWithNull(oldSpeed, speed.getSpeedInKnots())) {
+                overlay.setInfoText(createInfoText(competitorDTO));
+            }
             overlay.setPosition(gpsFixDTO.position, timeForPositionTransitionMillis);
             overlay.draw();
         }
@@ -186,13 +220,17 @@ public class CompetitorInfoOverlays implements QuickFlagDataListener {
     }
 
     @Override
-    public void speedInKnotsChanged(CompetitorDTO competitorDTO, Double quickSpeedInKnots) {
+    public void speedInKnotsChanged(final CompetitorDTO competitorDTO, final Double quickSpeedInKnots) {
         final String competitorId = competitorDTO.getIdAsString();
-        speedsInKnots.put(competitorId, quickSpeedInKnots);
         final CompetitorInfoOverlay competitorInfoOverlay = competitorInfoOverlays.get(competitorId);
         if (competitorInfoOverlay != null) {
-            competitorInfoOverlay.setInfoText(createInfoText(competitorDTO));
-            competitorInfoOverlay.draw();
+            final DisplayedSpeed speed = speedsInKnots.get(competitorId);
+            final Double oldSpeed = speed.getSpeedInKnots();
+            speed.setPreferredSpeedInKnots(quickSpeedInKnots);
+            if (!Util.equalsWithNull(oldSpeed, speed.getSpeedInKnots())) {
+                competitorInfoOverlay.setInfoText(createInfoText(competitorDTO));
+                competitorInfoOverlay.draw();
+            }
         }
     }
 }

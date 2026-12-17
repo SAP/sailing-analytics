@@ -1,12 +1,14 @@
 package com.sap.sailing.gwt.ui.client.shared.racemap;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 import com.sap.sailing.domain.common.dto.CompetitorDTO;
 import com.sap.sailing.domain.common.dto.CompetitorWithBoatDTO;
 import com.sap.sailing.domain.common.dto.LeaderboardDTO;
 import com.sap.sailing.gwt.ui.client.LeaderboardUpdateListener;
 import com.sap.sailing.gwt.ui.raceboard.RaceBoardPanel;
+import com.sap.sailing.gwt.ui.shared.GPSFixDTOWithSpeedWindTackAndLegType;
 import com.sap.sailing.gwt.ui.shared.QuickRankDTO;
 import com.sap.sailing.gwt.ui.shared.RaceMapDataDTO;
 import com.sap.sailing.gwt.ui.shared.SpeedWithBearingDTO;
@@ -20,8 +22,8 @@ import com.sap.sailing.gwt.ui.shared.SpeedWithBearingDTO;
  * not always be consistent and in sync with the leaderboard being shown for a particular time point because their
  * calculation in the back-end happens in a lower-priority thread, hence may be a bit delayed in a server under high
  * load. See also bug 4175.
- * The speedInKnots field values of {@link SpeedWithBearingDTO} objects are used to provide speed delivered from
- * server.
+ * A provider may also supply a preferred speed, such as the race-level leaderboard speed. When it supplies no
+ * speed, the information overlay uses the {@link SpeedWithBearingDTO} of its already-selected position fix.
  * 
  * @author Axel Uhl (d043530)
  *
@@ -30,6 +32,7 @@ public interface QuickFlagDataProvider {
     public interface QuickFlagDataListener {
         void rankChanged(String competitorIdAsString, QuickRankDTO oldQuickRank, QuickRankDTO quickRanks);
 
+        /** A null speed withdraws the preferred speed; the overlay then uses its displayed position fix. */
         void speedInKnotsChanged(CompetitorDTO competitor, Double quickSpeedInKnots);
     }
 
@@ -57,26 +60,24 @@ public interface QuickFlagDataProvider {
     void quickRanksReceivedFromServer(Map<String, QuickRankDTO> quickRanksFromServer);
 
     /**
-     * Updates fallback speeds derived from server-provided GPS tracks. The map selects/interpolates fixes from
-     * {@link FixesAndTails} for the displayed time, including when those fixes were already cached and no new
-     * track data arrived. A strategy with an actively updating {@link LeaderboardDTO leaderboard} may prefer its
-     * race-level speeds. When the leaderboard tab is closed and its updates stop, these fallback speeds keep
-     * the competitor overlays updating with the tracks.
-     * 
-     * @param quickSpeedsFromServerInKnotsByCompetitorIdAsString
-     *            keys are the {@link CompetitorDTO#getIdAsString() competitor IDs as string}, values are speeds
-     *            at the displayed time in knots (nautical miles per hour); a null value clears an unavailable speed
-     */
-    void quickSpeedsInKnotsReceivedFromServer(Map<String, Double> quickSpeedsFromServerInKnotsByCompetitorIdAsString, Map<String, CompetitorDTO> competitorsByIdAsString);
-
-    /**
      * @return keys are the {@link CompetitorWithBoatDTO#getIdAsString() competitor IDs are string}, values are the
      *         quick ranks pertaining to the competitors whose IDs are provided as keys
      */
     Map<String, QuickRankDTO> getQuickRanks();
 
     /**
-     * @return the latest known speed over ground value for {@code competitor} in knots
+     * @return the preferred speed over ground for {@code competitor} in knots, or null when the caller must
+     *         use the GPS fallback. Providers do not eagerly calculate or store fallback speeds.
      */
     Double getQuickSpeedsInKnots(CompetitorDTO competitor);
+
+    /**
+     * Resolves speed for a caller that does not already hold the displayed position fix. The fallback is evaluated
+     * only if this provider has no preferred speed for this competitor. Information overlays instead reuse the
+     * fix supplied to {@link CompetitorInfoOverlays#updatePosition(CompetitorDTO, GPSFixDTOWithSpeedWindTackAndLegType, long, Double)}.
+     */
+    default Double getQuickSpeedsInKnots(final CompetitorDTO competitor, final Supplier<Double> fallbackSpeedInKnots) {
+        final Double preferredSpeed = getQuickSpeedsInKnots(competitor);
+        return preferredSpeed == null ? fallbackSpeedInKnots.get() : preferredSpeed;
+    }
 }

@@ -27,9 +27,8 @@ import com.sap.sse.common.Util;
  * 
  * Speed over ground is taken from {@link LeaderboardEntryDTO#currentSpeedAndCourseOverGround}, independently of
  * leg details or ranks. This also supplies speed before the start and after the finish. If the leaderboard does
- * not provide a speed, the fallback supplied through {@link #quickSpeedsInKnotsReceivedFromServer(Map, Map)} is
- * used. The map derives that fallback from its cached GPS fixes for the displayed time point, rather than from
- * the last fix in a newly received track segment, which may describe a different time.
+ * not provide a speed, the information overlay uses its already-selected position fix as the GPS fallback.
+ * This provider reports null in that case, rather than keeping a second cache of fallback speeds up-to-date.
  * <p>
  * 
  * Closing the leaderboard tab suppresses leaderboard updates, while the map continues to update its tracks.
@@ -44,13 +43,8 @@ public class QuickFlagDataFromLeaderboardDTOProvider extends AbstractQuickFlagDa
     private final Map<String, QuickRankDTO> quickRanks = new HashMap<>();
     
     /**
-     * Speeds derived from the map's cached fixes for the displayed time, used when leaderboard speed is unavailable.
-     */
-    private final Map<String, Double> quickSpeedsInKnots = new HashMap<>();
-    
-    /**
      * Non-null race-level leaderboard speeds, cleared when leaderboard updates stop. While updates are active,
-     * these values take precedence over {@link #quickSpeedsInKnots}.
+     * these values take precedence over the information overlay's GPS fallback.
      */
     private final Map<String, Double> speedsFromLeaderboardInKnots = new HashMap<>();
     
@@ -190,26 +184,8 @@ public class QuickFlagDataFromLeaderboardDTOProvider extends AbstractQuickFlagDa
     }
 
     @Override
-    public void quickSpeedsInKnotsReceivedFromServer(Map<String, Double> quickSpeedsFromServerInKnotsByCompetitorIdAsString, Map<String, CompetitorDTO> competitorsByIdAsString) {
-        for (final Entry<String, Double> e : quickSpeedsFromServerInKnotsByCompetitorIdAsString.entrySet()) {
-            quickSpeedsInKnots.put(e.getKey(), e.getValue());
-            // pass the quick speed info on in case we have no speed info from the leaderboard
-            if (speedsFromLeaderboardInKnots.get(e.getKey()) == null || leaderboardNotCurrentlyUpdating) {
-                notifyListenersSpeedInKnotsChanged(competitorsByIdAsString.get(e.getKey()), e.getValue());
-            }
-        }
-    }
-
-    @Override
     public Double getQuickSpeedsInKnots(final CompetitorDTO competitor) {
-        final Double result;
-        final Double leaderboardSpeed = speedsFromLeaderboardInKnots.get(competitor.getIdAsString());
-        if (leaderboardSpeed != null && !leaderboardNotCurrentlyUpdating) {
-            result = leaderboardSpeed;
-        } else {
-            result = quickSpeedsInKnots.get(competitor.getIdAsString());
-        }
-        return result;
+        return leaderboardNotCurrentlyUpdating ? null : speedsFromLeaderboardInKnots.get(competitor.getIdAsString());
     }
 
     private String getRaceColumnName(LeaderboardDTO leaderboard, RaceIdentifier selectedRace) {

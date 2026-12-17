@@ -1702,7 +1702,6 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
             lastBoatPositionsDisplayTime = newTime;
         }
         final Date displayTime = lastBoatPositionsDisplayTime;
-        updateQuickSpeedsInKnots(displayTime);
         showBoatsOnMap(displayTime, transitionTimeInMillis,
                 /* re-calculate; it could have changed since the asynchronous request was made: */
                 getCompetitorsToShow(), updateTailsOnly, detailType);
@@ -1717,24 +1716,6 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
             // needs to adjust to new boat positions
             showAdvantageLineAndUpdateWindLadder(competitorsToShow, displayTime, transitionTimeInMillis);
         }
-    }
-
-    /**
-     * Supplies the GPS fallback even when the leaderboard tab is closed or a map response contains no new fixes.
-     * Positions and speeds must use the same cached fix selected/interpolated for {@code timePoint}; the last fix
-     * of a response may instead belong to the end of an older tail segment. This also runs for position-only
-     * responses so that a newly filled cache updates speeds without waiting for another compound map response.
-     */
-    private void updateQuickSpeedsInKnots(final Date timePoint) {
-        final Map<String, Double> speedsInKnots = new HashMap<>();
-        final Map<String, CompetitorDTO> competitorsByIdAsString = new HashMap<>();
-        for (final CompetitorDTO competitor : competitorSelection.getAllCompetitors()) {
-            final GPSFixDTOWithSpeedWindTackAndLegType fix = getBoatFix(competitor, timePoint);
-            competitorsByIdAsString.put(competitor.getIdAsString(), competitor);
-            speedsInKnots.put(competitor.getIdAsString(), fix == null || fix.speedWithBearing == null
-                    ? null : fix.speedWithBearing.speedInKnots);
-        }
-        quickFlagDataProvider.quickSpeedsInKnotsReceivedFromServer(speedsInKnots, competitorsByIdAsString);
     }
 
     private void showCourseSidelinesOnMap(List<SidelineDTO> sidelinesDTOs) {
@@ -1898,13 +1879,13 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
                         if (lastBoatFix != null) {
                             CompetitorInfoOverlay competitorInfoOverlay = competitorInfoOverlays.get(competitorDTO);
                             final Integer rank = getRank(competitorDTO);
-                            final Double speed = getSpeedInKnots(competitorDTO);
+                            final Double speed = quickFlagDataProvider.getQuickSpeedsInKnots(competitorDTO);
                             if (competitorInfoOverlay == null) {
                                 competitorInfoOverlay = competitorInfoOverlays.createCompetitorInfoOverlay(RaceMapOverlaysZIndexes.INFO_OVERLAY_ZINDEX, competitorDTO,
                                         lastBoatFix, rank, speed, timeForPositionTransitionMillis);
                                 competitorInfoOverlay.addToMap();
                             } else {
-                                competitorInfoOverlays.updatePosition(competitorDTO, lastBoatFix, timeForPositionTransitionMillis);
+                                competitorInfoOverlays.updatePosition(competitorDTO, lastBoatFix, timeForPositionTransitionMillis, speed);
                             }
                             toRemoveCompetorInfoOverlaysIdsAsStrings.remove(competitorDTO.getIdAsString());
                         }
@@ -3625,8 +3606,12 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
     }
     
     @Override
-    public Double getSpeedInKnots(CompetitorDTO competitor) {
-        return quickFlagDataProvider.getQuickSpeedsInKnots(competitor);
+    public Double getSpeedInKnots(final CompetitorDTO competitor) {
+        return quickFlagDataProvider.getQuickSpeedsInKnots(competitor, () -> {
+            final Date displayTime = lastBoatPositionsDisplayTime;
+            final GPSFixDTOWithSpeedWindTackAndLegType fix = displayTime == null ? null : getBoatFix(competitor, displayTime);
+            return fix == null || fix.speedWithBearing == null ? null : fix.speedWithBearing.speedInKnots;
+        });
     }
     
     private Image createSAPLogo() {
