@@ -8,10 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.time.Duration;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
 import com.sap.sailing.selenium.core.SeleniumTestCase;
+import com.sap.sailing.selenium.pages.PageObject;
 import com.sap.sailing.selenium.pages.leaderboardedit.LeaderboardEditingPage;
 import com.sap.sailing.selenium.pages.leaderboardedit.MatchAndApplyScoreCorrectionsDialogPO;
 import com.sap.sailing.selenium.test.AbstractSeleniumTest;
@@ -57,6 +61,29 @@ public class TestScoreCorrectionImport extends AbstractSeleniumTest {
                 .selectResults(PROVIDER, LEADERBOARD);
     }
 
+    /**
+     * Waits until a new page load sees the saved score for a competitor whose points changed. The server's live
+     * leaderboard cache is refreshed asynchronously, so even the reload triggered by
+     * {@link MatchAndApplyScoreCorrectionsDialogPO#applyAll()} may still return a pre-save snapshot. The comparison
+     * dialog keeps that snapshot; waiting inside an already open dialog cannot make its local results up-to-date.
+     * Cancel stale comparisons and load another page until the changed score becomes visible, then leave that
+     * comparison open for the full round-trip assertions. A missing correction fails with a bounded timeout.
+     */
+    private MatchAndApplyScoreCorrectionsDialogPO openComparisonAfterSavedScoreIsVisible(final String sailId,
+            final String raceName, final double expectedTotal) {
+        return new WebDriverWait(getWebDriver(), Duration.ofSeconds(PageObject.DEFAULT_WAIT_TIMEOUT_SECONDS))
+                .withMessage("Saved score not visible for " + sailId + " / " + raceName + ": " + expectedTotal)
+                .until((final WebDriver driver) -> {
+                    final MatchAndApplyScoreCorrectionsDialogPO dialog = openComparison();
+                    final double total = Double.parseDouble(dialog.getLocalResult(sailId, raceName).split("/", /* limit */ 3)[0]);
+                    final boolean isUpToDate = total == expectedTotal;
+                    if (!isUpToDate) {
+                        dialog.pressCancel();
+                    }
+                    return isUpToDate ? dialog : null;
+                });
+    }
+
     @SeleniumTestCase
     public void testWeightedDisplayAndDiscardedDifferences() {
         final MatchAndApplyScoreCorrectionsDialogPO dialog = openComparison();
@@ -80,8 +107,8 @@ public class TestScoreCorrectionImport extends AbstractSeleniumTest {
     @SeleniumTestCase
     public void testApplyingWeightedScoresAndReopening() {
         openComparison().applyAll();
-        // Navigate again to obtain fresh server data, rather than just observing the dialog's local DTOs.
-        final MatchAndApplyScoreCorrectionsDialogPO reopened = openComparison();
+        final MatchAndApplyScoreCorrectionsDialogPO reopened = openComparisonAfterSavedScoreIsVisible("GER 4", "R2",
+                /* expectedTotal */ 3);
         assertAll(
                 () -> assertResult(reopened.getLocalResult("GER 1", "M"), /* total */ 10, /* net */ 10, "NONE"),
                 () -> assertResult(reopened.getLocalResult("GER 1", "R2"), /* total */ 29, /* net */ 0, "DNF/discarded"),

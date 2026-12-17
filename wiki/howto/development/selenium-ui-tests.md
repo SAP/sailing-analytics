@@ -122,6 +122,11 @@ fixture has an ordinary race, a factor-two one-stays-one race, and a double-poin
 medal race. It checks displayed total/net points and highlights, then separately
 applies all results and reloads the page to verify inverse scaling during saving.
 The successful round trip keeps 29 weighted points at 29, and 10 medal points at 10.
+The server refreshes its live-leaderboard cache asynchronously, so a completed save
+and reload can still return the pre-save snapshot. The save test cancels and reopens
+the comparison on a new page until GER 4's changed R2 score is visible, with a bounded
+timeout, before checking all saved scores and highlights. The dialog itself retains
+the snapshot it opened with, so waiting in the same dialog would not help.
 
 For local execution, start the `winddbTest` server and compile or serve the
 `LeaderboardEditing` GWT module as described above, then run
