@@ -27,6 +27,9 @@ import com.sap.sailing.gwt.ui.actions.GetRaceMapDataAction;
 import com.sap.sailing.gwt.ui.client.SailingServiceAsync;
 import com.sap.sailing.gwt.ui.shared.GPSFixDTOWithSpeedWindTackAndLegType;
 import com.sap.sailing.gwt.ui.shared.GPSFixDTOWithSpeedWindTackAndLegTypeIterable;
+import com.sap.sailing.gwt.ui.shared.SpeedWithBearingDTO;
+import com.sap.sailing.gwt.ui.shared.WindDTO;
+import com.sap.sse.common.Bearing;
 import com.sap.sse.common.ColorMapper;
 import com.sap.sse.common.Duration;
 import com.sap.sse.common.MultiTimeRange;
@@ -35,6 +38,9 @@ import com.sap.sse.common.TimeRange;
 import com.sap.sse.common.Util;
 import com.sap.sse.common.Util.Pair;
 import com.sap.sse.common.ValueRangeFlexibleBoundaries;
+import com.sap.sse.common.impl.DegreeBearingImpl;
+import com.sap.sse.common.impl.DegreePosition;
+import com.sap.sse.common.scalablevalue.impl.ScalableBearing;
 import com.sap.sse.gwt.client.async.TimeRangeActionsExecutor;
 
 /**
@@ -428,7 +434,94 @@ public class FixesAndTails {
         final List<GPSFixDTOWithSpeedWindTackAndLegType> competitorFixes = fixesByCompetitorIdsAsStrings.get(competitor.getIdAsString());
         return competitorFixes == null ? null : Collections.unmodifiableList(competitorFixes);
     }
-    
+
+    /**
+     * Selects the cached fix used to display a competitor at {@code date}. Between two fixes, position and speed
+     * are interpolated using their timestamps; the remaining sailing details come from the nearer fix. Before
+     * or after the cached interval, the nearest endpoint is used, matching the map's position display when a
+     * requested track segment has not arrived yet. An empty cache yields {@code null}.
+     * <p>
+     * Both the boat position and the map's fallback speed must use this selection. For example, replaying an
+     * earlier part of an already cached track requires an earlier speed even though no new fixes are received.
+     * The last fix in a server response describes that response's track segment, not necessarily the displayed
+     * time point. Leaderboard speed, when available, remains a separate preferred source for the overlay.
+     */
+    public GPSFixDTOWithSpeedWindTackAndLegType getBoatFix(final CompetitorDTO competitor, final Date date) {
+        final GPSFixDTOWithSpeedWindTackAndLegType result;
+        final List<GPSFixDTOWithSpeedWindTackAndLegType> competitorFixes = getFixes(competitor);
+        if (competitorFixes != null && !competitorFixes.isEmpty()) {
+            int i = Collections.binarySearch(competitorFixes, new GPSFixDTOWithSpeedWindTackAndLegType(date,
+                    /* position */ null, /* speedWithBearing */ null, /* optionalTrueHeading */ null,
+                    /* wind */ (WindDTO) null, /* tack */ null, /* legType */ null, /* extrapolated */ false),
+                    new Comparator<GPSFixDTOWithSpeedWindTackAndLegType>() {
+                @Override
+                public int compare(final GPSFixDTOWithSpeedWindTackAndLegType o1, final GPSFixDTOWithSpeedWindTackAndLegType o2) {
+                    return o1.timepoint.compareTo(o2.timepoint);
+                }
+            });
+            if (i < 0) {
+                i = -i - 1;
+                if (i >= competitorFixes.size()) {
+                    result = competitorFixes.get(competitorFixes.size() - 1);
+                } else if (i == 0) {
+                    result = competitorFixes.get(/* index */ 0);
+                } else {
+                    final GPSFixDTOWithSpeedWindTackAndLegType fixBefore = competitorFixes.get(i - 1);
+                    final GPSFixDTOWithSpeedWindTackAndLegType fixAfter = competitorFixes.get(i);
+                    final GPSFixDTOWithSpeedWindTackAndLegType closer;
+                    if (date.getTime() - fixBefore.timepoint.getTime() < fixAfter.timepoint.getTime() - date.getTime()) {
+                        closer = fixBefore;
+                    } else {
+                        closer = fixAfter;
+                    }
+                    // Preserve the map's time-weighted interpolation (see bug1924) for position and speed alike.
+                    final double factorForAfter = (double) (date.getTime() - fixBefore.timepoint.getTime())
+                            / (double) (fixAfter.timepoint.getTime() - fixBefore.timepoint.getTime());
+                    final double factorForBefore = 1 - factorForAfter;
+                    final DegreePosition betweenPosition = new DegreePosition(factorForBefore * fixBefore.position.getLatDeg() + factorForAfter * fixAfter.position.getLatDeg(),
+                            factorForBefore * fixBefore.position.getLngDeg() + factorForAfter * fixAfter.position.getLngDeg());
+                    final double betweenBearing;
+                    if (fixBefore.speedWithBearing == null) {
+                        if (fixAfter.speedWithBearing == null) {
+                            betweenBearing = 0;
+                        } else {
+                            betweenBearing = fixAfter.speedWithBearing.bearingInDegrees;
+                        }
+                    } else if (fixAfter.speedWithBearing == null) {
+                        betweenBearing = fixBefore.speedWithBearing.bearingInDegrees;
+                    } else {
+                        betweenBearing = new ScalableBearing(new DegreeBearingImpl(fixBefore.speedWithBearing.bearingInDegrees)).
+                                multiply(factorForBefore).add(new ScalableBearing(new DegreeBearingImpl(fixAfter.speedWithBearing.bearingInDegrees)).
+                                        multiply(factorForAfter)).divide(/* divisor */ 1).getDegrees();
+                    }
+                    final SpeedWithBearingDTO betweenSpeed = new SpeedWithBearingDTO(
+                            factorForBefore * (fixBefore.speedWithBearing == null ? 0 : fixBefore.speedWithBearing.speedInKnots) +
+                            factorForAfter * (fixAfter.speedWithBearing == null ? 0 : fixAfter.speedWithBearing.speedInKnots),
+                            betweenBearing);
+                    result = new GPSFixDTOWithSpeedWindTackAndLegType(date, betweenPosition, betweenSpeed,
+                            interpolateOptionalTrueHeading(fixBefore, factorForBefore, fixAfter, factorForAfter),
+                            closer.degreesBoatToTheWind, closer.tack, closer.legType, fixBefore.extrapolated || fixAfter.extrapolated);
+                }
+            } else {
+                result = competitorFixes.get(i);
+            }
+        } else {
+            result = null;
+        }
+        return result;
+    }
+
+    private Bearing interpolateOptionalTrueHeading(final GPSFixDTOWithSpeedWindTackAndLegType fixBefore,
+            final double factorForBefore, final GPSFixDTOWithSpeedWindTackAndLegType fixAfter, final double factorForAfter) {
+        assert fixBefore != null && fixAfter != null;
+        return (fixBefore == null || fixBefore.optionalTrueHeading == null) ? (fixAfter == null || fixAfter.optionalTrueHeading == null)
+                ? null
+                : fixAfter.optionalTrueHeading
+              : (fixAfter == null || fixAfter.optionalTrueHeading == null)
+                ? fixBefore.optionalTrueHeading
+                : new DegreeBearingImpl(factorForBefore * fixBefore.optionalTrueHeading.getDegrees() + factorForAfter * fixAfter.optionalTrueHeading.getDegrees());
+    }
+
     public Colorline getTail(CompetitorDTO competitor) {
         return tailsByCompetitorIdsAsStrings.get(competitor.getIdAsString());
     }
