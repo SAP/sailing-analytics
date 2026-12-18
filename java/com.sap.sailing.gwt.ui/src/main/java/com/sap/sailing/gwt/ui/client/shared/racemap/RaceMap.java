@@ -3,7 +3,6 @@ package com.sap.sailing.gwt.ui.client.shared.racemap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -86,7 +85,6 @@ import com.sap.sailing.domain.common.WindSource;
 import com.sap.sailing.domain.common.WindSourceType;
 import com.sap.sailing.domain.common.dto.BoatDTO;
 import com.sap.sailing.domain.common.dto.CompetitorDTO;
-import com.sap.sailing.domain.common.dto.CompetitorWithBoatDTO;
 import com.sap.sailing.domain.common.dto.CourseAreaDTO;
 import com.sap.sailing.domain.common.dto.LeaderboardDTO;
 import com.sap.sailing.domain.common.security.SecuredDomainType;
@@ -164,12 +162,10 @@ import com.sap.sse.common.ValueRangeFlexibleBoundaries;
 import com.sap.sse.common.filter.Filter;
 import com.sap.sse.common.filter.FilterSet;
 import com.sap.sse.common.impl.DegreeBearingImpl;
-import com.sap.sse.common.impl.DegreePosition;
 import com.sap.sse.common.impl.MeterDistance;
 import com.sap.sse.common.impl.MillisecondsTimePoint;
 import com.sap.sse.common.impl.RGBColor;
 import com.sap.sse.common.impl.TimeRangeImpl;
-import com.sap.sse.common.scalablevalue.impl.ScalableBearing;
 import com.sap.sse.common.scalablevalue.impl.ScalablePosition;
 import com.sap.sse.gwt.client.DOMUtils;
 import com.sap.sse.gwt.client.DateAndTimeFormatterUtil;
@@ -431,6 +427,12 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
      * processed.
      */
     private int startedProcessingRequestID;
+
+    /**
+     * Time of the latest accepted compound map update. Position-only responses can arrive later for older
+     * requests; they may improve the cached track but must not rewind the displayed boats or their speed labels.
+     */
+    private Date lastBoatPositionsDisplayTime;
 
     private final RaceMapImageManager raceMapImageManager; 
 
@@ -1560,7 +1562,7 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
                         droppableBoatPositionsCallback),
                 GET_RACE_MAP_DATA_CATEGORY,
                 getRaceMapDataCallback(newTime, transitionTimeInMillis, quickRequest, competitorsToShow,
-                                       ++boatPositionRequestIDCounter, isRedraw, detailTypeChanged, detailType, competitorsByIdAsString)));
+                                       ++boatPositionRequestIDCounter, isRedraw, detailTypeChanged, detailType)));
         // next, if necessary, do the full thing; the two calls have different action classes, so throttling should not drop one for the other
         slowRequest.executeForNonEmptyTimeRanges((from, to) ->
             timeRangeActionsExecutor.execute(new GetBoatPositionsAction(sailingService, race, from, to, /* extrapolate */ true,
@@ -1576,8 +1578,7 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
             final long transitionTimeInMillis,
             final PositionRequest quickRequest,
             final Iterable<CompetitorDTO> competitorsToShow, final int requestID, boolean isRedraw, boolean detailTypeChanged,
-            DetailType detailType,
-            final Map<String, CompetitorDTO> competitorsByIdAsString) {
+            DetailType detailType) {
         return new MarkedAsyncCallback<>(new AsyncCallback<RaceMapDataDTO>() {
             @Override
             public void onFailure(Throwable caught) {
@@ -1608,8 +1609,6 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
                             lastLegNumber = raceMapDataDTO.coursePositions.currentLegNumber;
                             simulationOverlay.updateLeg(Math.max(lastLegNumber, 1), /* clearCanvas */ false, raceMapDataDTO.simulationResultVersion);
                         }
-                        final Map<String, Double> quickSpeedsFromServerInKnotsByCompetitorIdAsString = getCompetitorsSpeedInKnotsMap(boatData); // TODO: why do we need this from the *response*, and why couldn't this come straight from the FixesAndTails cache?
-                        quickFlagDataProvider.quickSpeedsInKnotsReceivedFromServer(quickSpeedsFromServerInKnotsByCompetitorIdAsString, competitorsByIdAsString);
                         // Do boat specific actions
                         updateBoatPositions(newTime, transitionTimeInMillis,
                                 competitorsToShow, boatData, /* updateTailsOnly */ false, detailTypeChanged, detailType);
@@ -1662,22 +1661,6 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
                     lastTimeChangeBeforeInitialization = newTime;
                 }
             }
-
-            private Map<String, Double> getCompetitorsSpeedInKnotsMap(
-                    Map<CompetitorDTO, GPSFixDTOWithSpeedWindTackAndLegTypeIterable> boatData) {
-                final Map<String, Double> quickSpeedsFromServerInKnots = new HashMap<>();
-                for (Entry<CompetitorDTO, GPSFixDTOWithSpeedWindTackAndLegTypeIterable> boatDataEntry : boatData.entrySet()) {
-                    GPSFixDTOWithSpeedWindTackAndLegTypeIterable fixesList = boatDataEntry.getValue();
-                    if (!fixesList.isEmpty()) {
-                        SpeedWithBearingDTO speedWithBearing = fixesList.last().speedWithBearing;
-                        if (speedWithBearing != null) {
-                            Double speedInKnots = speedWithBearing.speedInKnots;
-                            quickSpeedsFromServerInKnots.put(boatDataEntry.getKey().getIdAsString(), speedInKnots);
-                        }
-                    }
-                }
-                return quickSpeedsFromServerInKnots;
-            }
         });
     }
 
@@ -1702,47 +1685,36 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
      * Assumes that the fixes required for displaying the boat position have been received and updated to
      * the {@link FixesAndTails} cache already.
      * 
-     * @param hasTailOverlapForCompetitor
-     *            if for a competitor whose fixes are provided in <code>boatData</code> this holds <code>false</code>,
-     *            any fixes previously stored for that competitor are removed, and the tail is deleted from the map (see
-     *            {@link #removeTail(CompetitorWithBoatDTO)}); the new fixes are then added to the {@link #fixes} map,
-     *            and a new tail will have to be constructed as needed (does not happen here). If this map holds
-     *            <code>true</code>, {@link #mergeFixes(CompetitorWithBoatDTO, List, long)} is used to merge the new
-     *            fixes from <code>fixesForCompetitors</code> into the {@link #fixes} collection, and the tail is left
-     *            unchanged. <b>NOTE:</b> When a non-overlapping set of fixes is updated (<code>false</code>), this
-     *            map's record for the competitor is <b>UPDATED</b> to <code>true</code> after the tail deletion and
-     *            {@link #fixes} replacement has taken place. This helps in cases where this update is only one of two
-     *            into which an original request was split (one quick update of the tail's head and another one for the
-     *            longer tail itself), such that the second request that uses the <em>same</em> map will be considered
-     *            having an overlap now, not leading to a replacement of the previous update originating from the same
-     *            request. See also {@link FixesAndTails#updateFixes(Map, Map, TailFactory, long, DetailType)}.
      * @param updateTailsOnly
-     *            if <code>true</code>, only the tails are updated according to <code>boatData</code> and
-     *            <code>hasTailOverlapForCompetitor</code>, but the advantage line is not updated, and neither are the
-     *            competitor info bubbles moved. This assumes that the tips of these tails are loaded in a separate call
-     *            which <em>does</em> update those structures. In particular, tails that do not appear in
-     *            <code>boatData</code> are not removed from the map in case <code>updateTailsOnly</code> is
-     *            <code>true</code>.
+     *            identifies a position-only response for a tail segment, possibly from an older request. It refines
+     *            the boats, speed labels, and tails at {@link #lastBoatPositionsDisplayTime}, without advancing the
+     *            displayed time or removing other competitors' tails. Only an accepted compound map response
+     *            advances the displayed time and updates the advantage line. Before the first such response,
+     *            the position-only response initializes the displayed time from {@code newTime}.
      * @param detailType
      *            the detail type the {@code boatData} fixes contain detail values for; used for consistency check in
      *            {@link FixesAndTails} cache.
      */
     private void updateBoatPositions(final Date newTime, final long transitionTimeInMillis,
-            final Iterable<CompetitorDTO> competitorsToShow, Map<CompetitorDTO, GPSFixDTOWithSpeedWindTackAndLegTypeIterable> boatData,
-            boolean updateTailsOnly, boolean detailTypeChanged, DetailType detailType) {
-        showBoatsOnMap(newTime, transitionTimeInMillis,
+            final Iterable<CompetitorDTO> competitorsToShow, final Map<CompetitorDTO, GPSFixDTOWithSpeedWindTackAndLegTypeIterable> boatData,
+            final boolean updateTailsOnly, final boolean detailTypeChanged, final DetailType detailType) {
+        if (!updateTailsOnly || lastBoatPositionsDisplayTime == null) {
+            lastBoatPositionsDisplayTime = newTime;
+        }
+        final Date displayTime = lastBoatPositionsDisplayTime;
+        showBoatsOnMap(displayTime, transitionTimeInMillis,
                 /* re-calculate; it could have changed since the asynchronous request was made: */
                 getCompetitorsToShow(), updateTailsOnly, detailType);
         if (detailTypeChanged) {
             selectedDetailTypeChanged = false;
             tailColorMapper.notifyListeners();
         }
+        showCompetitorInfoOnMap(displayTime, transitionTimeInMillis,
+                competitorSelection.getSelectedFilteredCompetitors());
         if (!updateTailsOnly) {
-            showCompetitorInfoOnMap(newTime, transitionTimeInMillis,
-                    competitorSelection.getSelectedFilteredCompetitors());
             // even though the wind data is retrieved by a separate call, re-draw the advantage line because it
             // needs to adjust to new boat positions
-            showAdvantageLineAndUpdateWindLadder(competitorsToShow, newTime, transitionTimeInMillis);
+            showAdvantageLineAndUpdateWindLadder(competitorsToShow, displayTime, transitionTimeInMillis);
         }
     }
 
@@ -1907,13 +1879,13 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
                         if (lastBoatFix != null) {
                             CompetitorInfoOverlay competitorInfoOverlay = competitorInfoOverlays.get(competitorDTO);
                             final Integer rank = getRank(competitorDTO);
-                            final Double speed = getSpeedInKnots(competitorDTO);
+                            final Double speed = quickFlagDataProvider.getQuickSpeedsInKnots(competitorDTO);
                             if (competitorInfoOverlay == null) {
                                 competitorInfoOverlay = competitorInfoOverlays.createCompetitorInfoOverlay(RaceMapOverlaysZIndexes.INFO_OVERLAY_ZINDEX, competitorDTO,
                                         lastBoatFix, rank, speed, timeForPositionTransitionMillis);
                                 competitorInfoOverlay.addToMap();
                             } else {
-                                competitorInfoOverlays.updatePosition(competitorDTO, lastBoatFix, timeForPositionTransitionMillis);
+                                competitorInfoOverlays.updatePosition(competitorDTO, lastBoatFix, timeForPositionTransitionMillis, speed);
                             }
                             toRemoveCompetorInfoOverlaysIdsAsStrings.remove(competitorDTO.getIdAsString());
                         }
@@ -3049,90 +3021,8 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
         }
     }
     
-    /**
-     * @param date
-     *            the point in time for which to determine the competitor's boat position; approximated by using the fix
-     *            from {@link #fixes} whose time point comes closest to this date
-     * 
-     * @return The GPS fix for the given competitor from {@link #fixes} that is closest to <code>date</code>, or
-     *         <code>null</code> if no fix is available
-     */
-    private GPSFixDTOWithSpeedWindTackAndLegType getBoatFix(CompetitorDTO competitorDTO, Date date) {
-        final GPSFixDTOWithSpeedWindTackAndLegType result;
-        final List<GPSFixDTOWithSpeedWindTackAndLegType> competitorFixes = fixesAndTails.getFixes(competitorDTO);
-        if (competitorFixes != null && !competitorFixes.isEmpty()) {
-            int i = Collections.binarySearch(competitorFixes, new GPSFixDTOWithSpeedWindTackAndLegType(date, null, null, /* optionalTrueHeading */ null, (WindDTO) null, null, null, false),
-                    new Comparator<GPSFixDTOWithSpeedWindTackAndLegType>() {
-                @Override
-                public int compare(GPSFixDTOWithSpeedWindTackAndLegType o1, GPSFixDTOWithSpeedWindTackAndLegType o2) {
-                    return o1.timepoint.compareTo(o2.timepoint);
-                }
-            });
-            if (i<0) {
-                i = -i-1; // no perfect match; i is now the insertion point
-                // if the insertion point is at the end, use last fix
-                if (i >= competitorFixes.size()) {
-                    result = competitorFixes.get(competitorFixes.size()-1);
-                } else if (i == 0) {
-                    // if the insertion point is at the beginning, use first fix
-                    result = competitorFixes.get(0);
-                } else {
-                    // competitorFixes must have at least two elements, and i points neither to the end nor the beginning;
-                    // get the fix from i and i+1 whose timepoint is closer to date
-                    final GPSFixDTOWithSpeedWindTackAndLegType fixBefore = competitorFixes.get(i-1);
-                    final GPSFixDTOWithSpeedWindTackAndLegType fixAfter = competitorFixes.get(i);
-                    final GPSFixDTOWithSpeedWindTackAndLegType closer;
-                    if (date.getTime() - fixBefore.timepoint.getTime() < fixAfter.timepoint.getTime() - date.getTime()) {
-                        closer = fixBefore;
-                    } else {
-                        closer = fixAfter;
-                    }
-                    // now compute a weighted average depending on the time difference to "date" (see also bug 1924)
-                    double factorForAfter = (double) (date.getTime()-fixBefore.timepoint.getTime()) / (double) (fixAfter.timepoint.getTime() - fixBefore.timepoint.getTime());
-                    double factorForBefore = 1-factorForAfter;
-                    final DegreePosition betweenPosition = new DegreePosition(factorForBefore*fixBefore.position.getLatDeg() + factorForAfter*fixAfter.position.getLatDeg(),
-                            factorForBefore*fixBefore.position.getLngDeg() + factorForAfter*fixAfter.position.getLngDeg());
-                    final double betweenBearing;
-                    if (fixBefore.speedWithBearing == null) {
-                        if (fixAfter.speedWithBearing == null) {
-                            betweenBearing = 0;
-                        } else {
-                            betweenBearing = fixAfter.speedWithBearing.bearingInDegrees;
-                        }
-                    } else if (fixAfter.speedWithBearing == null) {
-                        betweenBearing = fixBefore.speedWithBearing.bearingInDegrees;
-                    } else {
-                        betweenBearing = new ScalableBearing(new DegreeBearingImpl(fixBefore.speedWithBearing.bearingInDegrees)).
-                                multiply(factorForBefore).add(new ScalableBearing(new DegreeBearingImpl(fixAfter.speedWithBearing.bearingInDegrees)).
-                                        multiply(factorForAfter)).divide(1).getDegrees();
-                    }
-                    final SpeedWithBearingDTO betweenSpeed = new SpeedWithBearingDTO(
-                            factorForBefore*(fixBefore.speedWithBearing==null?0:fixBefore.speedWithBearing.speedInKnots) +
-                            factorForAfter*(fixAfter.speedWithBearing==null?0:fixAfter.speedWithBearing.speedInKnots),
-                            betweenBearing);
-                    result = new GPSFixDTOWithSpeedWindTackAndLegType(date, betweenPosition, betweenSpeed,
-                            interpolateOptionalTrueHeading(fixBefore, factorForBefore, fixAfter, factorForAfter),
-                            closer.degreesBoatToTheWind, closer.tack, closer.legType, fixBefore.extrapolated || fixAfter.extrapolated);
-                }
-            } else {
-                // perfect match
-                final GPSFixDTOWithSpeedWindTackAndLegType fixAfter = competitorFixes.get(i);
-                result = fixAfter;
-            }
-        } else {
-            result = null;
-        }
-        return result;
-    }
-    
-    private Bearing interpolateOptionalTrueHeading(GPSFixDTOWithSpeedWindTackAndLegType fixBefore, double factorForBefore, GPSFixDTOWithSpeedWindTackAndLegType fixAfter, double factorForAfter) {
-        assert fixBefore != null && fixAfter != null;
-        return (fixBefore == null || fixBefore.optionalTrueHeading == null) ? (fixAfter == null || fixAfter.optionalTrueHeading == null)
-                ? null
-                : fixAfter.optionalTrueHeading
-              : (fixAfter == null || fixAfter.optionalTrueHeading == null)
-                ? fixBefore.optionalTrueHeading
-                : new DegreeBearingImpl(factorForBefore * fixBefore.optionalTrueHeading.getDegrees() + factorForAfter * fixAfter.optionalTrueHeading.getDegrees());
+    private GPSFixDTOWithSpeedWindTackAndLegType getBoatFix(final CompetitorDTO competitorDTO, final Date date) {
+        return fixesAndTails.getBoatFix(competitorDTO, date);
     }
 
     public RaceMapSettings getSettings() {
@@ -3716,8 +3606,12 @@ public class RaceMap extends AbstractCompositeComponent<RaceMapSettings> impleme
     }
     
     @Override
-    public Double getSpeedInKnots(CompetitorDTO competitor) {
-        return quickFlagDataProvider.getQuickSpeedsInKnots(competitor);
+    public Double getSpeedInKnots(final CompetitorDTO competitor) {
+        return quickFlagDataProvider.getQuickSpeedsInKnots(competitor, () -> {
+            final Date displayTime = lastBoatPositionsDisplayTime;
+            final GPSFixDTOWithSpeedWindTackAndLegType fix = displayTime == null ? null : getBoatFix(competitor, displayTime);
+            return fix == null || fix.speedWithBearing == null ? null : fix.speedWithBearing.speedInKnots;
+        });
     }
     
     private Image createSAPLogo() {

@@ -13,7 +13,6 @@ import com.sap.sailing.domain.common.dto.LeaderboardRowDTO;
 import com.sap.sailing.domain.common.dto.LegEntryDTO;
 import com.sap.sailing.domain.common.dto.RaceColumnDTO;
 import com.sap.sailing.gwt.ui.client.shared.racemap.RaceCompetitorSet;
-import com.sap.sailing.gwt.ui.leaderboard.AbstractLastLegDetailField;
 import com.sap.sailing.gwt.ui.shared.QuickRankDTO;
 import com.sap.sse.common.Util;
 
@@ -26,15 +25,16 @@ import com.sap.sse.common.Util;
  * coming from the server.
  * <p>
  * 
- * Likewise, if the leaderboard does not provide the current speed over ground value, e.g., because the leaderboard
- * contains no leg details, the speed value is taken from the GPS fix, through
- * {@link #quickSpeedsInKnotsReceivedFromServer(Map, Map)}. IF the leaderboard contains the SOG values,
- * {@link #quickSpeedsInKnots} is filled from the leaderboard.
+ * Speed over ground is taken from {@link LeaderboardEntryDTO#currentSpeedAndCourseOverGround}, independently of
+ * leg details or ranks. This also supplies speed before the start and after the finish. If the leaderboard does
+ * not provide a speed, the information overlay uses its already-selected position fix as the GPS fallback.
+ * This provider reports null in that case, rather than keeping a second cache of fallback speeds up-to-date.
  * <p>
  * 
- * When the leaderboard DTO is still empty of {@link #leaderboardNotCurrentlyUpdating not currently being updated}, the
- * flag data coming from the server will be accepted. Otherwise, once a {@link LeaderboardDTO} has been received, its
- * flag data information will take precedence over data delivered asynchronously from the server.
+ * Closing the leaderboard tab suppresses leaderboard updates, while the map continues to update its tracks.
+ * {@link #setLeaderboardNotCurrentlyUpdating(boolean)} switches to the GPS fallback and discards leaderboard
+ * speeds. Reopening the tab keeps using the fallback until another leaderboard update supplies a speed.
+ * A leaderboard response arriving after the tab was closed must not restore the discarded speeds.
  * 
  * @author Axel Uhl (d043530)
  *
@@ -43,13 +43,8 @@ public class QuickFlagDataFromLeaderboardDTOProvider extends AbstractQuickFlagDa
     private final Map<String, QuickRankDTO> quickRanks = new HashMap<>();
     
     /**
-     * Fallback in case {@link #speedsFromLeaderboardInKnots} does not have the competitor's ID as string as key.
-     */
-    private final Map<String, Double> quickSpeedsInKnots = new HashMap<>();
-    
-    /**
-     * Cleared when leaderboard is no longer updating; if it contains a competitor's ID as string as key, the
-     * value takes precedence over {@link #quickSpeedsInKnots}.
+     * Non-null race-level leaderboard speeds, cleared when leaderboard updates stop. While updates are active,
+     * these values take precedence over the information overlay's GPS fallback.
      */
     private final Map<String, Double> speedsFromLeaderboardInKnots = new HashMap<>();
     
@@ -64,10 +59,16 @@ public class QuickFlagDataFromLeaderboardDTOProvider extends AbstractQuickFlagDa
         this.selectedRace = selectedRace;
     }
 
-    public void setLeaderboardNotCurrentlyUpdating(boolean leaderboardNotCurrentlyUpdating) {
+    public void setLeaderboardNotCurrentlyUpdating(final boolean leaderboardNotCurrentlyUpdating) {
         this.leaderboardNotCurrentlyUpdating = leaderboardNotCurrentlyUpdating;
         if (leaderboardNotCurrentlyUpdating) {
             speedsFromLeaderboardInKnots.clear();
+            final Iterable<CompetitorDTO> competitors = raceCompetitorSet.getCompetitorsParticipatingInRace();
+            if (competitors != null) {
+                for (final CompetitorDTO competitor : competitors) {
+                    notifyListenersSpeedInKnotsChanged(competitor, getQuickSpeedsInKnots(competitor));
+                }
+            }
         }
     }
 
@@ -91,6 +92,7 @@ public class QuickFlagDataFromLeaderboardDTOProvider extends AbstractQuickFlagDa
 
     public void updateFlagData(final LeaderboardDTO leaderboard) {
         determineRaceColumnName(leaderboard);
+        updateSpeedsFromLeaderboard(leaderboard);
         if (raceColumnName != null) {
             final List<CompetitorDTO> competitorsFromBestToWorst = leaderboard
                     .getCompetitorsFromBestToWorst(raceColumnName);
@@ -105,41 +107,24 @@ public class QuickFlagDataFromLeaderboardDTOProvider extends AbstractQuickFlagDa
                 }
             } else {
                 int oneBasedRank = 1;
-                final AbstractLastLegDetailField<Double> sogProvider = new AbstractLastLegDetailField<Double>() {
-                    @Override
-                    protected String getRaceColumnName() {
-                        return raceColumnName;
-                    }
-
-                    @Override
-                    protected Double getBeforeLastLegFinished(LegEntryDTO currentLegDetail) {
-                        return currentLegDetail.currentSpeedOverGroundInKnots;
-                    }
-
-                    @Override
-                    protected Double getAfterLastLegFinished(LeaderboardRowDTO row) {
-                        return null; // try to get the speed info from the GPSFixDTO instead
-                    }
-                };
                 for (final CompetitorDTO c : competitorsFromBestToWorst) {
                     if (Util.contains(raceCompetitorSet.getIdsOfCompetitorsParticipatingInRaceAsStrings(),
                             c.getIdAsString())) {
                         final LeaderboardRowDTO row = leaderboard.rows.get(c);
                         final int oneBasedLegNumber;
-                        Double speedInKnots = null;
                         if (row != null && row.fieldsByRaceColumnName.get(raceColumnName) != null) {
                             final LeaderboardEntryDTO raceEntryForCompetitor = row.fieldsByRaceColumnName
                                     .get(raceColumnName);
                             List<LegEntryDTO> legDetailsList = raceEntryForCompetitor.legDetails;
                             if (raceEntryForCompetitor != null && legDetailsList != null) {
                                 final int oneBasedLegNumberCandidate = raceEntryForCompetitor.getOneBasedCurrentLegNumber();
-                                if (oneBasedLegNumberCandidate == legDetailsList.size() && legDetailsList.get(oneBasedLegNumberCandidate-1).finished) {
+                                if (oneBasedLegNumberCandidate > 0 && oneBasedLegNumberCandidate == legDetailsList.size()
+                                        && legDetailsList.get(oneBasedLegNumberCandidate-1).finished) {
                                     oneBasedLegNumber = 0;
                                 } else {
                                     oneBasedLegNumber = oneBasedLegNumberCandidate;
                                 }
                                 lastLeaderboardProvidedLegNumbers = true;
-                                speedInKnots = sogProvider.get(row);
                             } else {
                                 oneBasedLegNumber = 0;
                                 lastLeaderboardProvidedLegNumbers = false;
@@ -162,11 +147,25 @@ public class QuickFlagDataFromLeaderboardDTOProvider extends AbstractQuickFlagDa
                             notifyListenersRankChanged(c.getIdAsString(), oldQuickRank, quickRankToUpdate);
                         }
                         oneBasedRank++;
-                        speedsFromLeaderboardInKnots.put(c.getIdAsString(), speedInKnots);
-                        if (speedInKnots != null) {
-                            notifyListenersSpeedInKnotsChanged(c, speedInKnots);
-                        }
                     }
+                }
+            }
+        }
+    }
+
+    private void updateSpeedsFromLeaderboard(final LeaderboardDTO leaderboard) {
+        if (!leaderboardNotCurrentlyUpdating) {
+            speedsFromLeaderboardInKnots.clear();
+            for (final CompetitorDTO competitor : leaderboard.competitors) {
+                if (raceCompetitorSet.getIdsOfCompetitorsParticipatingInRaceAsStrings() == null
+                        || Util.contains(raceCompetitorSet.getIdsOfCompetitorsParticipatingInRaceAsStrings(), competitor.getIdAsString())) {
+                    final LeaderboardRowDTO row = leaderboard.rows.get(competitor);
+                    final LeaderboardEntryDTO raceEntry = row == null ? null : row.fieldsByRaceColumnName.get(raceColumnName);
+                    if (raceEntry != null && raceEntry.currentSpeedAndCourseOverGround != null) {
+                        speedsFromLeaderboardInKnots.put(competitor.getIdAsString(), raceEntry.currentSpeedAndCourseOverGround.getKnots());
+                    }
+                    // Also notify when leaderboard speed disappears, so an existing overlay switches to the fallback.
+                    notifyListenersSpeedInKnotsChanged(competitor, getQuickSpeedsInKnots(competitor));
                 }
             }
         }
@@ -185,25 +184,8 @@ public class QuickFlagDataFromLeaderboardDTOProvider extends AbstractQuickFlagDa
     }
 
     @Override
-    public void quickSpeedsInKnotsReceivedFromServer(Map<String, Double> quickSpeedsFromServerInKnotsByCompetitorIdAsString, Map<String, CompetitorDTO> competitorsByIdAsString) {
-        for (final Entry<String, Double> e : quickSpeedsFromServerInKnotsByCompetitorIdAsString.entrySet()) {
-            quickSpeedsInKnots.put(e.getKey(), e.getValue());
-            // pass the quick speed info on in case we have no speed info from the leaderboard
-            if (speedsFromLeaderboardInKnots.get(e.getKey()) == null || leaderboardNotCurrentlyUpdating) {
-                notifyListenersSpeedInKnotsChanged(competitorsByIdAsString.get(e.getKey()), e.getValue());
-            }
-        }
-    }
-
-    @Override
-    public Double getQuickSpeedsInKnots(CompetitorDTO competitor) {
-        final Double result;
-        if (speedsFromLeaderboardInKnots.containsKey(competitor.getIdAsString()) && !leaderboardNotCurrentlyUpdating) {
-            result = speedsFromLeaderboardInKnots.get(competitor.getIdAsString());
-        } else {
-            result = quickSpeedsInKnots.get(competitor.getIdAsString());
-        }
-        return result;
+    public Double getQuickSpeedsInKnots(final CompetitorDTO competitor) {
+        return leaderboardNotCurrentlyUpdating ? null : speedsFromLeaderboardInKnots.get(competitor.getIdAsString());
     }
 
     private String getRaceColumnName(LeaderboardDTO leaderboard, RaceIdentifier selectedRace) {
