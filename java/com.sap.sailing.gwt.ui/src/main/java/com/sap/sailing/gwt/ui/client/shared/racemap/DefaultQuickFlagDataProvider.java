@@ -11,7 +11,6 @@ import com.sap.sse.common.Util;
 
 public class DefaultQuickFlagDataProvider extends AbstractQuickFlagDataProvider {
     private Map<String, QuickRankDTO> currentQuickRanksFromServerByCompetitorIdAsString = Collections.emptyMap();
-    private Map<String, Double> currentQuickSpeedsInKnotsFromServerByCompetitorIdAsString = Collections.emptyMap();
 
     @Override
     public void quickRanksReceivedFromServer(Map<String, QuickRankDTO> receivedQuickRanksFromServer) {
@@ -31,20 +30,7 @@ public class DefaultQuickFlagDataProvider extends AbstractQuickFlagDataProvider 
     }
 
     @Override
-    public void quickSpeedsInKnotsReceivedFromServer(Map<String, Double> quickSpeedsFromServerInKnotsByCompetitorIdAsString, Map<String, CompetitorDTO> competitorsByIdAsString) {
-        final Map<String, Double> oldQuickSpeedsFromServerInKnots = this.currentQuickSpeedsInKnotsFromServerByCompetitorIdAsString;
-        this.currentQuickSpeedsInKnotsFromServerByCompetitorIdAsString = Util.nullToEmptyMap(quickSpeedsFromServerInKnotsByCompetitorIdAsString);
-        for (final Entry<String, Double> e : currentQuickSpeedsInKnotsFromServerByCompetitorIdAsString.entrySet()) {
-            final Double oldQuickSpeedInKnots = oldQuickSpeedsFromServerInKnots.get(e.getKey());
-            if (Util.equalsWithNull(oldQuickSpeedInKnots, e.getValue())) {
-                notifyListenersSpeedInKnotsChanged(competitorsByIdAsString.get(e.getKey()), e.getValue());
-            }
-        }
-
-    }
-
-    @Override
-    public Double getQuickSpeedsInKnots(CompetitorDTO competitor) {
-        return currentQuickSpeedsInKnotsFromServerByCompetitorIdAsString.get(competitor.getIdAsString());
+    public Double getQuickSpeedsInKnots(final CompetitorDTO competitor) {
+        return null; // The information overlay uses its displayed position fix for speed.
     }
 }
