@@ -75,6 +75,10 @@ mv bugzilla-5.2 /usr/share/bugzilla
 cd /usr/share/bugzilla/
 mkdir data
 scp -o StrictHostKeyChecking=no  root@sapsailing.com:/usr/share/bugzilla/localconfig .
+# Fetch the live params.json from the old reverse proxy; it holds the real SMTP
+# credentials and takes precedence. If this fails (e.g. a from-scratch setup with
+# no old proxy), the committed template params.json.dist is used later and its SMTP
+# placeholders are filled from /root/secrets (see the params.json handling further down).
 scp -o StrictHostKeyChecking=no  root@sapsailing.com:/usr/share/bugzilla/data/params.json ./data/
 echo "Bugzilla has been copied. Now setting up bugzilla modules."
 echo "This can take 5 minutes or so. The output is muted (but sent to log.txt) to prevent excessive warnings and clutter in the terminal."
@@ -182,6 +186,35 @@ rsync -a root@sapsailing.com:/root/{dev-secrets,github_tools_sap.pat,hudson-aws-
 cat /root/secrets | grep GITHUB_OAUTH_CLIENT_ >/usr/share/httpd/secrets
 chmod 660 /usr/share/httpd/secrets
 chown apache:apache /usr/share/httpd/secrets
+# Ensure Bugzilla's params.json carries valid SMTP credentials for sending mail.
+# Precedence: the live copy fetched earlier from the old reverse proxy (see the
+# "scp ... /usr/share/bugzilla/data/params.json" line above) already contains the
+# real credentials and is kept as-is. Only if no live copy was available (e.g. a
+# from-scratch setup) do we fall back to the committed template params.json.dist,
+# whose SMTP fields hold placeholders. In that case we substitute the placeholders
+# with BUGZILLA_SMTP_USERNAME / BUGZILLA_SMTP_PASSWORD from /root/secrets, and warn
+# the operator to supply them if they are missing.
+BUGZILLA_DATA_DIR=/usr/share/bugzilla/data
+if [[ ! -f "\$BUGZILLA_DATA_DIR/params.json" && -f "\$BUGZILLA_DATA_DIR/params.json.dist" ]]; then
+    echo "No live Bugzilla params.json was copied from the old proxy; starting from template params.json.dist."
+    cp "\$BUGZILLA_DATA_DIR/params.json.dist" "\$BUGZILLA_DATA_DIR/params.json"
+fi
+if [[ -f "\$BUGZILLA_DATA_DIR/params.json" ]] && grep -q 'SMTP_USERNAME_PLACEHOLDER\|SMTP_PASSWORD_PLACEHOLDER' "\$BUGZILLA_DATA_DIR/params.json"; then
+    bugzilla_smtp_username="\$( grep '^BUGZILLA_SMTP_USERNAME=' /root/secrets | cut -d= -f2- )"
+    bugzilla_smtp_password="\$( grep '^BUGZILLA_SMTP_PASSWORD=' /root/secrets | cut -d= -f2- )"
+    if [[ -n "\$bugzilla_smtp_username" && -n "\$bugzilla_smtp_password" ]]; then
+        # Base64 SMTP passwords and AKIA-style usernames contain no '|' or '&', so a '|'-delimited sed is safe here.
+        sed -i -e "s|SMTP_USERNAME_PLACEHOLDER|\${bugzilla_smtp_username}|" \
+               -e "s|SMTP_PASSWORD_PLACEHOLDER|\${bugzilla_smtp_password}|" \
+               "\$BUGZILLA_DATA_DIR/params.json"
+        echo "Patched Bugzilla SMTP credentials into params.json from /root/secrets."
+    else
+        echo "WARNING: \$BUGZILLA_DATA_DIR/params.json still contains SMTP placeholders, and no BUGZILLA_SMTP_USERNAME /"
+        echo "BUGZILLA_SMTP_PASSWORD were found in /root/secrets. Bugzilla mail sending will not work until you either add"
+        echo "BUGZILLA_SMTP_USERNAME= and BUGZILLA_SMTP_PASSWORD= to sapsailing.com:/root/secrets and re-run this step, or"
+        echo "edit \$BUGZILLA_DATA_DIR/params.json manually."
+    fi
+fi
 scp -o StrictHostKeyChecking=no -r root@sapsailing.com:/etc/letsencrypt /etc
 # add basic test page which won't cause redirect error code if used as a health check.
 cat <<EOF > /var/www/html/index.html

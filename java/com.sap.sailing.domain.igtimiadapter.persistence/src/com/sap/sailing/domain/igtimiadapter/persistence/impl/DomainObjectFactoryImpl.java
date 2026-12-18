@@ -36,6 +36,17 @@ import com.sap.sse.common.Util;
 public class DomainObjectFactoryImpl implements DomainObjectFactory {
     private static final Logger logger = Logger.getLogger(DomainObjectFactoryImpl.class.getName());
 
+    /**
+     * Batch size used by {@link #getLatestMessage(String, DataCase, MultiTimeRange, ClientSession)}. That method
+     * walks a device's messages backwards in time until it finds the first one containing a data point of the
+     * requested {@link DataCase}, which usually happens within the first few hundred messages. The data case is
+     * encoded inside the binary protobuf message and therefore cannot be filtered on by MongoDB. Without an explicit
+     * batch size, the driver's first batch holds 101 documents, and each subsequent {@code getMore} returns up to
+     * 16MB (roughly 77,000 messages), all of which are transferred and decoded although typically only a few of them
+     * are inspected. A moderate batch size keeps the cost of looking a bit further back small.
+     */
+    private static final int LATEST_MESSAGE_QUERY_BATCH_SIZE = 200;
+
     private final MongoDatabase db;
     private final MongoCollection<Document> messagesCollection;
 
@@ -148,7 +159,9 @@ public class DomainObjectFactoryImpl implements DomainObjectFactory {
             appendMultiTimeRangeQuery(query, timeRanges);
             final FindIterable<Document> documentsUnsorted = clientSessionOrNull == null ? messagesCollection.find(query)
                     : messagesCollection.find(clientSessionOrNull, query);
-            final Iterable<Document> queryResult = documentsUnsorted.sort(Sorts.descending(FieldNames.IGTIMI_MESSAGES_TIMESTAMP.name()));
+            final Iterable<Document> queryResult = documentsUnsorted
+                    .sort(Sorts.descending(FieldNames.IGTIMI_MESSAGES_TIMESTAMP.name()))
+                    .batchSize(LATEST_MESSAGE_QUERY_BATCH_SIZE);
             for (final Document document : queryResult) {
                 final Binary messageBinary = (Binary) document.get(FieldNames.IGTIMI_MESSAGES_PROTOBUF_MESSAGE.name());
                 final Msg msg = Msg.parseFrom(messageBinary.getData());

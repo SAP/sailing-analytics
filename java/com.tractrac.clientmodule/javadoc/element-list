@@ -7,6 +7,7 @@ com.tractrac.model.lib.api.metadata
 com.tractrac.model.lib.api.route
 com.tractrac.model.lib.api.sensor
 com.tractrac.model.lib.api.spatial
+com.tractrac.model.lib.api.wind
 com.tractrac.subscription.lib.api
 com.tractrac.subscription.lib.api.competitor
 com.tractrac.subscription.lib.api.control

@@ -11,13 +11,16 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.sap.sailing.domain.base.RaceDefinition;
+import com.sap.sailing.domain.base.Regatta;
 import com.sap.sailing.domain.test.AbstractTracTracLiveTest;
 import com.sap.sailing.domain.racelog.impl.EmptyRaceLogStore;
 import com.sap.sailing.domain.regattalog.impl.EmptyRegattaLogStore;
@@ -65,9 +68,8 @@ public class RaceTrackerTest {
         tracTracApiToken = AbstractTracTracLiveTest.getTracTracApiToken();
     }
     
-    @BeforeEach
-    public void setUp() throws Exception {
-        service = new RacingEventServiceImpl();
+    private void startTracking(final RacingEventServiceImpl service) throws Exception {
+        this.service = service;
         logger.info("Calling service.addTracTracRace");
         tracTracAdapterFactory = new TracTracAdapterFactoryImpl();
         raceHandle = tracTracAdapterFactory.getOrCreateTracTracAdapter(service.getBaseDomainFactory()).addTracTracRace(
@@ -78,7 +80,7 @@ public class RaceTrackerTest {
                 /* useOfficialEventsToUpdateRaceLog */ false,
                 new DefaultRaceTrackingHandler());
         logger.info("Calling raceHandle.getRaces()");
-        RaceDefinition race = raceHandle.getRace(); // wait for RaceDefinition to be completely wired in Regatta
+        final RaceDefinition race = raceHandle.getRace(); // wait for RaceDefinition to be completely wired in Regatta
         logger.info("Obtained race: "+race);
         assertNotNull(race);
         assertTrue(!Util.isEmpty(raceHandle.getRegatta().getAllRaces()));
@@ -86,8 +88,10 @@ public class RaceTrackerTest {
     
     @AfterEach
     public void tearDown() throws MalformedURLException, IOException, InterruptedException {
-        logger.info("calling stopTrackingAndRemove("+raceHandle.getRegatta().getName()+" ("+raceHandle.getRegatta().hashCode()+"))");
-        service.stopTrackingAndRemove(raceHandle.getRegatta());
+        if (raceHandle != null) {
+            logger.info("calling stopTrackingAndRemove("+raceHandle.getRegatta().getName()+" ("+raceHandle.getRegatta().hashCode()+"))");
+            service.stopTrackingAndRemove(raceHandle.getRegatta());
+        }
     }
 
     private TrackedRace getTrackedRace(TrackedRegatta trackedRegatta) throws InterruptedException {
@@ -113,7 +117,8 @@ public class RaceTrackerTest {
     }
 
     @Test
-    public void testInitialization() throws InterruptedException {
+    public void testInitialization() throws Exception {
+        startTracking(new RacingEventServiceImpl());
         logger.entering(getClass().getName(), "testInitialization");
         RaceDefinition race = raceHandle.getRace();
         assertNotNull(race);
@@ -123,6 +128,7 @@ public class RaceTrackerTest {
     
     @Test
     public void testStopTracking() throws Exception {
+        startTracking(new RacingEventServiceImpl());
         logger.entering(getClass().getName(), "testStopTracking");
         assertTrue(!Util.isEmpty(raceHandle.getRegatta().getAllRaces()));
         TrackedRegatta oldTrackedRegatta = raceHandle.getTrackedRegatta();
@@ -158,24 +164,49 @@ public class RaceTrackerTest {
     @Test
     public void testTrackingSameRaceWithoutStopping() throws Exception {
         logger.entering(getClass().getName(), "testTrackingSameRaceWithoutStopping");
-        TrackedRegatta oldTrackedRegatta = raceHandle.getTrackedRegatta();
-        TrackedRace oldTrackedRace = getTrackedRace(oldTrackedRegatta);
-        RaceHandle myRaceHandle = tracTracAdapterFactory.getOrCreateTracTracAdapter(service.getBaseDomainFactory())
-                .addTracTracRace(service, paramUrl, liveUri, storedUri, courseDesignUpdateUri,
-                        EmptyRaceLogStore.INSTANCE, EmptyRegattaLogStore.INSTANCE, /* timeoutInMilliseconds */60000,
-                        tracTracApiToken, TracTracConnectionConstants.ONLINE_STATUS, TracTracConnectionConstants.ONLINE_VISIBILITY,
-                        /* trackWind */ false, /* correctWindDirectionByMagneticDeclination */ false,
-                        /* timeoutInMillis */ (int) RaceTracker.TIMEOUT_FOR_RECEIVING_RACE_DEFINITION_IN_MILLISECONDS, /* useOfficialEventsToUpdateRaceLog */ false,
-                        new DefaultRaceTrackingHandler());
-        TrackedRegatta newTrackedEvent = myRaceHandle.getTrackedRegatta();
-        TrackedRace newTrackedRace = getTrackedRace(newTrackedEvent);
-        // expecting a new tracked race to be created when starting over with tracking
+        final CountDownLatch automaticStopRequested = new CountDownLatch(/* count */ 1);
+        final CountDownLatch allowAutomaticStop = new CountDownLatch(/* count */ 1);
+        final CompletableFuture<Void> automaticStopCompleted = new CompletableFuture<>();
         try {
+            startTracking(new RacingEventServiceImpl() {
+                @Override
+                public void stopTracking(final Regatta regatta, final RaceDefinition race) throws IOException, InterruptedException {
+                    // Hold TracTrac's end-of-data shutdown until the test has verified tracker reuse.
+                    automaticStopRequested.countDown();
+                    try {
+                        allowAutomaticStop.await();
+                        super.stopTracking(regatta, race);
+                        automaticStopCompleted.complete(/* value */ null);
+                    } catch (final IOException | InterruptedException | RuntimeException e) {
+                        automaticStopCompleted.completeExceptionally(e);
+                        throw e;
+                    }
+                }
+            });
+            assertTrue(automaticStopRequested.await(/* timeout */ 60, TimeUnit.SECONDS),
+                    "TracTrac did not request automatic shutdown after delivering the stored race");
+            final TrackedRegatta oldTrackedRegatta = raceHandle.getTrackedRegatta();
+            final TrackedRace oldTrackedRace = getTrackedRace(oldTrackedRegatta);
+            final RaceHandle myRaceHandle = tracTracAdapterFactory.getOrCreateTracTracAdapter(service.getBaseDomainFactory())
+                    .addTracTracRace(service, paramUrl, liveUri, storedUri, courseDesignUpdateUri,
+                            EmptyRaceLogStore.INSTANCE, EmptyRegattaLogStore.INSTANCE, /* timeoutInMilliseconds */60000,
+                            tracTracApiToken, TracTracConnectionConstants.ONLINE_STATUS, TracTracConnectionConstants.ONLINE_VISIBILITY,
+                            /* trackWind */ false, /* correctWindDirectionByMagneticDeclination */ false,
+                            /* timeoutInMillis */ (int) RaceTracker.TIMEOUT_FOR_RECEIVING_RACE_DEFINITION_IN_MILLISECONDS, /* useOfficialEventsToUpdateRaceLog */ false,
+                            new DefaultRaceTrackingHandler());
+            final TrackedRegatta newTrackedRegatta = myRaceHandle.getTrackedRegatta();
+            final TrackedRace newTrackedRace = getTrackedRace(newTrackedRegatta);
+            // Starting tracking again must reuse the existing regatta, race, and tracker.
+            assertSame(oldTrackedRegatta, newTrackedRegatta);
             assertSame(oldTrackedRace, newTrackedRace);
             assertSame(raceHandle.getRaceTracker(), myRaceHandle.getRaceTracker());
         } finally {
-            service.stopTracking(myRaceHandle.getRegatta(), /* willBeRemoved */ false);
+            // Release the real shutdown even if setup or an assertion fails, and propagate callback failures.
+            allowAutomaticStop.countDown();
+            if (automaticStopRequested.getCount() == 0) {
+                automaticStopCompleted.get(/* timeout */ 60, TimeUnit.SECONDS);
+            }
         }
-        logger.exiting(getClass().getName(), "testStopTracking");
+        logger.exiting(getClass().getName(), "testTrackingSameRaceWithoutStopping");
     }
 }

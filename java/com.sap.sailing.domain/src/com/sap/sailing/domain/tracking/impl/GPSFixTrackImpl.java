@@ -68,6 +68,22 @@ public abstract class GPSFixTrackImpl<ItemType, FixType extends GPSFix> extends 
     private final TrackListenerCollection<ItemType, FixType, GPSTrackListener<ItemType, FixType>> listeners;
 
     /**
+     * Change counter that lets consumers detect when cached information derived from this track needs to be rebuilt.
+     * A consumer records the value returned by {@link #getFixesAndValidityVersion()} alongside its track summary;
+     * a different value on a later check means that the summary is no longer up-to-date. The counter advances whenever
+     * {@link #add(GPSFix, boolean)} accepts a new fix or replaces an existing one, and when
+     * {@link #resumeValidityAndMaxSpeedCaching()} resets fix-validity caches after loading. The latter matters even if
+     * no fix is added at resumption: recalculating validity may change which recorded fixes are usable, invalidating
+     * a summary that relied on the previously cached validity results.
+     * <p>
+     * Increments are performed under the track's {@link #lockForWrite() write lock}. A consumer building a summary
+     * holds the {@link #lockForRead() read lock} while reading both the track data and this counter, so they describe
+     * the same track state. The {@code volatile} declaration makes subsequent counter reads visible without acquiring
+     * that lock, allowing consumers to check for changes cheaply. Such a check does not prevent later track updates.
+     */
+    private volatile long fixesAndValidityVersion;
+
+    /**
      * When the owning {@link TrackedRace} is still {@link TrackedRaceStatusEnum#LOADING loading}, validity cache
      * updates are suspended.
      */
@@ -183,12 +199,16 @@ public abstract class GPSFixTrackImpl<ItemType, FixType extends GPSFix> extends 
 
     @Override
     public void resumeValidityAndMaxSpeedCaching() {
+        // Reconciliation may repeat a reset after an overlapping load without a component suspension in between.
+        // Replace the previous listener in that case as well; otherwise every reset retains another live cache.
+        removeListener(maxSpeedCache);
         lockForWrite();
         try {
             this.validityCachingSuspended = false;
-            for (FixType fix : getRawFixes()) {
+            for (final FixType fix : getRawFixes()) {
                 fix.invalidateCache();
             }
+            fixesAndValidityVersion++;
         } finally {
             unlockAfterWrite();
         }
@@ -214,6 +234,11 @@ public abstract class GPSFixTrackImpl<ItemType, FixType extends GPSFix> extends 
     @Override
     public void addListener(GPSTrackListener<ItemType, FixType> listener) {
         listeners.addListener(listener);
+    }
+
+    @Override
+    public long getFixesAndValidityVersion() {
+        return fixesAndValidityVersion;
     }
 
     @Override
@@ -1169,6 +1194,9 @@ public abstract class GPSFixTrackImpl<ItemType, FixType extends GPSFix> extends 
             addResult = addWithoutLocking(fix, replace);
             if (addResult != AddResult.NOT_ADDED && !validityCachingSuspended) {
                 invalidateValidityAndEstimatedSpeedAndDistanceCaches(fix);
+            }
+            if (addResult != AddResult.NOT_ADDED) {
+                fixesAndValidityVersion++;
             }
         } finally {
             unlockAfterWrite();

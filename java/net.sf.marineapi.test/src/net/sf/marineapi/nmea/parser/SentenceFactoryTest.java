@@ -267,6 +267,52 @@ public class SentenceFactoryTest {
 
 	/**
 	 * Test method for
+	 * {@link net.sf.marineapi.nmea.parser.SentenceFactory#registerParser(TalkerId, java.lang.String, java.lang.Class)}
+	 * : a talker-specific parser is used for its talker only, while other
+	 * talkers fall back to the parser registered for the sentence type.
+	 */
+	@Test
+	public void testTalkerSpecificParser() {
+		instance.registerParser(TalkerId.IN, "MTW", INMTWParser.class);
+		assertTrue(instance.hasParser(TalkerId.IN, "MTW"));
+		assertFalse(instance.hasParser(TalkerId.II, "MTW"));
+		final Sentence in = instance.createParser("$INMTW,17.75,C");
+		assertTrue(in instanceof INMTWParser);
+		assertEquals(TalkerId.IN, in.getTalkerId());
+		final Sentence ii = instance.createParser(MTWTest.EXAMPLE);
+		assertTrue(ii instanceof MTWParser);
+		assertFalse(ii instanceof INMTWParser);
+		assertTrue(instance.createParser(TalkerId.IN, SentenceId.MTW) instanceof INMTWParser);
+		assertFalse(instance.createParser(TalkerId.II, SentenceId.MTW) instanceof INMTWParser);
+	}
+
+	/**
+	 * Test method for
+	 * {@link net.sf.marineapi.nmea.parser.SentenceFactory#unregisterParser(java.lang.Class)}
+	 * with a talker-specific parser.
+	 */
+	@Test
+	public void testUnregisterTalkerSpecificParser() {
+		instance.registerParser(TalkerId.IN, "MTW", INMTWParser.class);
+		instance.unregisterParser(INMTWParser.class);
+		assertFalse(instance.hasParser(TalkerId.IN, "MTW"));
+		assertTrue(instance.hasParser("MTW"));
+		assertFalse(instance.createParser("$INMTW,17.75,C") instanceof INMTWParser);
+	}
+
+	/**
+	 * Test method for {@link net.sf.marineapi.nmea.parser.SentenceFactory#reset()}
+	 * with a talker-specific parser.
+	 */
+	@Test
+	public void testResetRemovesTalkerSpecificParser() {
+		instance.registerParser(TalkerId.IN, "MTW", INMTWParser.class);
+		instance.reset();
+		assertFalse(instance.hasParser(TalkerId.IN, "MTW"));
+	}
+
+	/**
+	 * Test method for
 	 * {@link net.sf.marineapi.nmea.parser.SentenceFactory#hasParser(java.lang.String)}
 	 * .
 	 */
@@ -301,4 +347,17 @@ public class SentenceFactoryTest {
 		assertEquals(instance, SentenceFactory.getInstance());
 	}
 
+	/**
+	 * An MTW parser that is registered for talker ID "IN" only, to tell it
+	 * apart from the default {@link MTWParser}.
+	 */
+	public static class INMTWParser extends MTWParser {
+		public INMTWParser(final String nmea) {
+			super(nmea);
+		}
+
+		public INMTWParser(final TalkerId talker) {
+			super(talker);
+		}
+	}
 }

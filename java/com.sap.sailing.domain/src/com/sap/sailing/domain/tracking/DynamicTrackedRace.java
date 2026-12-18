@@ -18,6 +18,28 @@ import com.sap.sse.common.TimePoint;
 
 public interface DynamicTrackedRace extends TrackedRace {
     /**
+     * Suspends derived caches for bulk fix ingestion. Calls may be nested with ordinary race loading;
+     * every successful call must be paired with {@link #resumeAllCachesNotUpdatingWhileLoading()}.
+     * Approximation is disabled and existing approximators are retired before this call returns. Suspension of
+     * track validity/max-speed caching, maneuver caching, mark-passing calculation and cross-track-error caching
+     * normally finishes synchronously. If an earlier suspension or resumption call is still updating those caches,
+     * this call records its request and returns after retiring the approximators. The earlier call checks for newer
+     * requests and applies the most recently requested state before finishing. This allows loading-status callbacks
+     * to request suspension without waiting for a cache resumption that needs the callback to return, or needs a
+     * race or loader lock held by the callback.
+     */
+    void suspendAllCachesNotUpdatingWhileLoading();
+
+    /**
+     * Releases one loading/import suspension. The last release requests resumption, resetting track validity before
+     * approximation is enabled again. If an earlier suspension or resumption call is still updating the caches,
+     * it applies this request as described by {@link #suspendAllCachesNotUpdatingWhileLoading()}. In that case this
+     * method returns without waiting for track validity/max-speed caching, maneuver caching, mark-passing
+     * calculation and cross-track-error caching to resume.
+     */
+    void resumeAllCachesNotUpdatingWhileLoading();
+
+    /**
      * Records a position and speed and course over ground fix for a competitor, but only if the fix's {@link GPSFixMoving#getTimePoint()}
      * is within this race's {@link #getStartOfTracking() start} and {@link #getEndOfTracking() end} of tracking time interval.
      * 
@@ -215,6 +237,19 @@ public interface DynamicTrackedRace extends TrackedRace {
      * @see TrackedRace#getStatus()
      */
     void onStatusChanged(TrackingDataLoader source, TrackedRaceStatus status);
+
+    /**
+     * Registers an asynchronous loader before it admits jobs or publishes its first status. Registration has no
+     * listener or cache side effects and makes pending work visible to {@link #waitForLoadingToFinish()}.
+     * <p>
+     * The race retains a reference to the loader until it reports {@link TrackedRaceStatusEnum#FINISHED} or
+     * {@link TrackedRaceStatusEnum#REMOVED} through {@link #onStatusChanged(TrackingDataLoader, TrackedRaceStatus)}.
+     * That terminal status implicitly unregisters the loader; there is no separate unregister operation. A stop
+     * request must leave the loader registered while admitted jobs are still pending, so that
+     * {@link #waitForLoadingToFinish()} can await them. Once those jobs finish, the loader must publish its terminal
+     * status to release the reference.
+     */
+    void registerTrackingDataLoader(TrackingDataLoader source);
 
     /**
      * whenever a new course design is published by the race committee and the appropriate event occurs in the race log,

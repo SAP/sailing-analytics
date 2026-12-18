@@ -60,6 +60,7 @@ public class MatchAndApplyScoreCorrectionsDialog extends DataEntryDialog<BulkSco
                 stringMessages.ok(), stringMessages.cancel(), new Validator(), new Callback(leaderboardPanel,
                         sailingServiceWrite, stringMessages, errorReporter));
         this.regattaScoreCorrection = result;
+        ensureDebugId("MatchAndApplyScoreCorrectionsDialog");
         this.leaderboard = leaderboardPanel.getLeaderboard();
         this.allOfficialSailIDs = new TreeSet<>();
         for (final Map<String, ScoreCorrectionEntryDTO> raceResultsBySailNumber : result.getScoreCorrectionsByRaceNameOrNumber().values()) {
@@ -103,6 +104,7 @@ public class MatchAndApplyScoreCorrectionsDialog extends DataEntryDialog<BulkSco
             }
         }
         allAllCheckbox = createCheckbox(stringMessages.selectAll());
+        allAllCheckbox.ensureDebugId("SelectAllScoreCorrectionsCheckBox");
         allAllCheckbox.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
             @Override
             public void onValueChange(ValueChangeEvent<Boolean> event) {
@@ -120,6 +122,7 @@ public class MatchAndApplyScoreCorrectionsDialog extends DataEntryDialog<BulkSco
         raceNameOrNumberChoosers = new HashMap<RaceColumnDTO, ListBox>();
         officialSailIDChoosers = new HashMap<>();
         grid = new Grid(leaderboard.competitors.size()+1, leaderboard.getRaceList().size()+1);
+        grid.ensureDebugId("ScoreCorrectionsGrid");
         fillRaceNameOrNumberChoosers();
         fillOfficialSailIDChoosers();
     }
@@ -253,32 +256,37 @@ public class MatchAndApplyScoreCorrectionsDialog extends DataEntryDialog<BulkSco
             vp.add(this.officialSailIDChoosers.get(competitor));
             vp.add(competitorCheckboxes.get(competitor));
             grid.setWidget(row, column++, vp);
-            LeaderboardRowDTO leaderboardRow = leaderboard.rows.get(competitor);
+            final LeaderboardRowDTO leaderboardRow = leaderboard.rows.get(competitor);
             for (RaceColumnDTO raceColumn : leaderboard.getRaceList()) {
-                LeaderboardEntryDTO entry = leaderboardRow.fieldsByRaceColumnName.get(raceColumn.getName());
+                // The row or its entry may be missing, e.g., if the server failed to compute a single leaderboard
+                // entry and left it empty (see AbstractLeaderboardWithCache.computeDTO); treat it as an empty
+                // local entry so that the official results can still be compared and imported.
+                final LeaderboardEntryDTO entry = leaderboardRow == null || leaderboardRow.fieldsByRaceColumnName == null ? null
+                        : leaderboardRow.fieldsByRaceColumnName.get(raceColumn.getName());
+                final Double localTotalPoints = entry == null ? null : entry.totalPoints;
+                final Double localNetPoints = entry == null ? null : entry.netPoints;
+                final MaxPointsReason localMaxPointsReason = entry == null ? null : entry.reasonForMaxPoints;
+                final boolean localDiscarded = entry != null && entry.discarded;
                 String raceNameOrNumber = getSelectedString(raceNameOrNumberChoosers, raceColumn);
                 VerticalPanel cell = new VerticalPanel();
-                cell.add(new Label(entry.totalPoints+"/"+entry.netPoints+"/"+entry.reasonForMaxPoints+
-                        (entry.discarded?"/discarded":"")));
+                cell.add(new Label(localTotalPoints+"/"+localNetPoints+"/"+localMaxPointsReason+
+                        (localDiscarded?"/discarded":"")));
                 if (officialSailID != null && raceNameOrNumber != null) {
-                    ScoreCorrectionEntryDTO officialCorrectionEntry =
+                    final ScoreCorrectionEntryDTO officialCorrectionEntry =
                         regattaScoreCorrection.getScoreCorrectionsByRaceNameOrNumber()
                         .get(raceNameOrNumber).get(officialSailID);
-                    final Double officialTotalPointsWithFactorApplied = officialCorrectionEntry == null ? null :
-                        officialCorrectionEntry.isDiscarded() ? Double.valueOf(0) : officialCorrectionEntry.getScore();
+                    // Both sides use weighted race points before discarding; inverse scaling is only for getResult().
                     final Double officialTotalPoints = officialCorrectionEntry == null ? null :
-                        officialCorrectionEntry.getScore() == null ? null :
-                        ScoringSchemeType.getUnscaledScore(raceColumn.getEffectiveFactor(), officialCorrectionEntry.getScore(), raceColumn.isOneAlwaysStaysOne());
+                        officialCorrectionEntry.getScore();
+                    final Double officialNetPoints = officialCorrectionEntry == null ? null :
+                        officialCorrectionEntry.getNetPoints();
                     final MaxPointsReason officialMaxPointsReason = officialCorrectionEntry == null ? null :
                         officialCorrectionEntry.getMaxPointsReason();
-                    SafeHtmlBuilder sb = new SafeHtmlBuilder();
-                    // entries not considered "different' in case we haven't got an entry for the competitor/race at all;
-                    // those non-existing "entries" will be ignored by getResults anyhow
-                    boolean entriesDiffer = officialCorrectionEntry != null &&
-                           (((officialTotalPoints == null && entry.totalPoints != null) || (officialTotalPoints != null && (entry.totalPoints == null || !Double.valueOf(entry.netPoints).equals(officialTotalPointsWithFactorApplied)))) ||
-                            ((officialTotalPointsWithFactorApplied == null && entry.netPoints != null) || (officialTotalPointsWithFactorApplied != null && (entry.netPoints == null || !Double.valueOf(entry.netPoints).equals(officialTotalPointsWithFactorApplied)))) ||
-                            ((officialMaxPointsReason == null && entry.reasonForMaxPoints != MaxPointsReason.NONE) ||
-                                    officialMaxPointsReason != null && officialMaxPointsReason != entry.reasonForMaxPoints));
+                    final SafeHtmlBuilder sb = new SafeHtmlBuilder();
+                    // entries not considered "different" in case we haven't got an entry for the competitor/race at all;
+                    // those non-existing "entries" will be ignored by getResult() anyhow
+                    final boolean entriesDiffer = officialCorrectionEntry != null &&
+                            officialCorrectionEntry.differsFrom(entry);
                     if (entriesDiffer) {
                         sb.appendHtmlConstant("<span style=\"color: #0000FF;\"><b>");
                     }
@@ -288,10 +296,10 @@ public class MatchAndApplyScoreCorrectionsDialog extends DataEntryDialog<BulkSco
                         sb.append(officialTotalPoints);
                     }
                     sb.appendEscaped("/");
-                    if (officialTotalPointsWithFactorApplied == null) {
+                    if (officialNetPoints == null) {
                         sb.appendEscaped("null");
                     } else {
-                        sb.append(officialTotalPointsWithFactorApplied);
+                        sb.append(officialNetPoints);
                     }
                     sb.appendEscaped("/");
                     if (officialMaxPointsReason != null) {
@@ -299,7 +307,7 @@ public class MatchAndApplyScoreCorrectionsDialog extends DataEntryDialog<BulkSco
                     } else {
                         sb.appendEscaped(MaxPointsReason.NONE.name());
                     }
-                    if (officialCorrectionEntry != null && officialCorrectionEntry.isDiscarded()) {
+                    if (officialCorrectionEntry != null && Boolean.TRUE.equals(officialCorrectionEntry.isDiscarded())) {
                         sb.appendEscaped("/discarded");
                     }
                     if (entriesDiffer) {

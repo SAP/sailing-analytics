@@ -84,6 +84,12 @@ DynamicTrackedRace, GPSTrackListener<Competitor, GPSFixMoving> {
 
     private static final Logger logger = Logger.getLogger(DynamicTrackedRaceImpl.class.getName());
 
+    /**
+     * Marks synchronous cache transitions and listener callbacks during status publication. Shared across races
+     * because waiting for another race from such a callback can also block a shared publication pool.
+     */
+    private static final ThreadLocal<Boolean> statusChangeInProgress = new ThreadLocal<>();
+
     private transient Set<RaceChangeListener> listeners;
 
     private boolean raceIsKnownToStartUpwind;
@@ -95,6 +101,16 @@ DynamicTrackedRace, GPSTrackListener<Competitor, GPSFixMoving> {
     private transient Set<CourseDesignChangedListener> courseDesignChangedListeners;
     private transient Set<StartTimeChangedListener> startTimeChangedListeners;
     private transient Set<RaceAbortedListener> raceAbortedListeners;
+
+    /**
+     * Loaders and their latest non-terminal statuses, used to aggregate the race status and to discover pending work
+     * in {@link #waitForLoadingToFinish()}. {@link #registerTrackingDataLoader(TrackingDataLoader)} adds a
+     * {@link TrackedRaceStatusEnum#PREPARED} entry before the first asynchronous status publication.
+     * The keys strongly reference the loaders, including stopped loaders whose admitted jobs are still pending.
+     * {@link #updateLoaderStatus(TrackingDataLoader, TrackedRaceStatus)} removes an entry when the loader reports
+     * {@link TrackedRaceStatusEnum#FINISHED} or {@link TrackedRaceStatusEnum#REMOVED}, releasing that reference.
+     * All access is synchronized on this map.
+     */
     private transient Map<TrackingDataLoader, TrackedRaceStatus> loaderStatus = new HashMap<>();
 
     /**
@@ -237,10 +253,18 @@ DynamicTrackedRace, GPSTrackListener<Competitor, GPSFixMoving> {
     }
 
     @Override
-    public void setStatus(TrackedRaceStatus newStatus) {
-        TrackedRaceStatus oldStatus = getStatus();
-        super.setStatus(newStatus);
-        notifyListeners(newStatus, oldStatus);
+    public void setStatus(final TrackedRaceStatus newStatus) {
+        final boolean nestedStatusChange = Boolean.TRUE.equals(statusChangeInProgress.get());
+        statusChangeInProgress.set(Boolean.TRUE);
+        try {
+            final TrackedRaceStatus oldStatus = getStatus();
+            super.setStatus(newStatus);
+            notifyListeners(newStatus, oldStatus);
+        } finally {
+            if (!nestedStatusChange) {
+                statusChangeInProgress.remove();
+            }
+        }
     }
     
     @Override
@@ -282,6 +306,13 @@ DynamicTrackedRace, GPSTrackListener<Competitor, GPSFixMoving> {
         this.setStatus(new TrackedRaceStatusImpl(raceStatus, totalProgress));
     }
    
+    /**
+     * Updates a loader's entry in {@link #loaderStatus}. A {@link TrackedRaceStatusEnum#FINISHED} or
+     * {@link TrackedRaceStatusEnum#REMOVED} status instead removes the entry, implicitly unregistering the loader
+     * and releasing the map's reference to it. This also reverses
+     * {@link #registerTrackingDataLoader(TrackingDataLoader)} once a stopped loader's pending jobs have finished
+     * and its terminal status is published. The caller must hold the {@link #loaderStatus} monitor.
+     */
     private void updateLoaderStatus(TrackingDataLoader loader, TrackedRaceStatus status) {
         if (status.getStatus() == TrackedRaceStatusEnum.FINISHED || status.getStatus() == TrackedRaceStatusEnum.REMOVED) {
             loaderStatus.remove(loader);
@@ -289,9 +320,29 @@ DynamicTrackedRace, GPSTrackListener<Competitor, GPSFixMoving> {
             loaderStatus.put(loader, status);
         }
     }
+
+    @Override
+    public void registerTrackingDataLoader(final TrackingDataLoader source) {
+        synchronized (loaderStatus) {
+            loaderStatus.putIfAbsent(source, new TrackedRaceStatusImpl(TrackedRaceStatusEnum.PREPARED, /* loadingProgress */ 0));
+        }
+    }
     
     @Override
     public void waitForLoadingToFinish() throws InterruptedException {
+        assert !Boolean.TRUE.equals(statusChangeInProgress.get())
+                : "Cannot wait for loading from synchronous status publication, cache transitions or statusChanged callbacks";
+        assert !Thread.holdsLock(this) : "Cannot wait for loading while holding the tracked race monitor";
+        assert !Thread.holdsLock(getStatusNotifier()) : "Cannot wait for loading while holding the race status monitor";
+        assert !Thread.holdsLock(loaderStatus) : "Cannot wait for loading while holding the loader-registration monitor";
+        final List<TrackingDataLoader> loaders;
+        synchronized (loaderStatus) {
+            loaders = new ArrayList<>(loaderStatus.keySet());
+        }
+        // Include admitted jobs even if their asynchronous LOADING publication has not reached this race yet.
+        for (final TrackingDataLoader loader : loaders) {
+            loader.waitForPendingJobs();
+        }
         synchronized (getStatusNotifier()) {
             while (getStatus().getStatus() == TrackedRaceStatusEnum.PREPARED || getStatus().getStatus() == TrackedRaceStatusEnum.LOADING) {
                 try {

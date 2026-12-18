@@ -69,6 +69,8 @@ that produces message strings from the translatable message bundles in all other
 based on the English messages.
 
 ## Git Commit Messages
-- Follow existing repository convention: start with bug/issue number (e.g., "bug6214: description")
+- Default to a bug/issue-number prefix only when the current branch is named `bug<issue-number>`, using that same number (e.g., branch `bug6214` -> `bug6214: description`).
+- In all other cases, including on `main` or `eclipse-main`, ask the user which prefix to use before committing, unless the user has already explicitly specified it.
+- You may suggest candidate prefixes from relevant issues, but must not choose one merely because an issue appears related; obtain the user's confirmation.
 - Use descriptive commit messages explaining what changed and why
 - add an "Assisted-By: " line at the end of the commit when you were involved, citing the name of the LLM currently used

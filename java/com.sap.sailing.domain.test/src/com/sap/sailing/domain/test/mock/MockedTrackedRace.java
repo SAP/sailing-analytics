@@ -118,6 +118,14 @@ public class MockedTrackedRace implements DynamicTrackedRace {
     public void initializeAfterDeserialization() {
     }
 
+    @Override
+    public void suspendAllCachesNotUpdatingWhileLoading() {
+    }
+
+    @Override
+    public void resumeAllCachesNotUpdatingWhileLoading() {
+    }
+
     public WindTrack getWindTrack() {
         return windTrack;
     }
@@ -983,6 +991,10 @@ public class MockedTrackedRace implements DynamicTrackedRace {
 
     @Override
     public void onStatusChanged(TrackingDataLoader loader, TrackedRaceStatus status) {
+    }
+
+    @Override
+    public void registerTrackingDataLoader(final TrackingDataLoader source) {
     }
 
     @Override

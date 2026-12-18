@@ -18,14 +18,19 @@ import java.util.List;
 import java.util.NavigableSet;
 import java.util.Set;
 import java.util.SortedSet;
-import java.util.concurrent.BrokenBarrierException;
-import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import com.sap.sailing.domain.base.Boat;
 import com.sap.sailing.domain.base.impl.BoatClassImpl;
@@ -36,6 +41,7 @@ import com.sap.sailing.domain.common.tracking.impl.CompactionNotPossibleExceptio
 import com.sap.sailing.domain.common.tracking.impl.GPSFixImpl;
 import com.sap.sailing.domain.common.tracking.impl.GPSFixMovingImpl;
 import com.sap.sailing.domain.common.tracking.impl.VeryCompactGPSFixMovingImpl;
+import com.sap.sailing.domain.shared.tracking.AddResult;
 import com.sap.sailing.domain.shared.tracking.impl.TimeRangeCache;
 import com.sap.sailing.domain.shared.tracking.impl.TrackImpl;
 import com.sap.sailing.domain.tracking.DynamicGPSFixTrack;
@@ -258,128 +264,116 @@ public class TrackTest {
     }
 
     /**
-     * See bug 2626; this test tries to provoke a race condition by subclassing {@link MaxSpeedCache} and overriding
-     * {@link MaxSpeedCache#cache} so that it can synchronize fix additions to the track with a
-     * {@link MaxSpeedCache#getMaxSpeed(TimePoint, TimePoint)} call to the cache.
+     * Exercises bug 2626: a maximum-speed result computed before a faster fix arrives must still be invalidated
+     * when that result is published. The first query pauses after reading its original fix, while holding the
+     * cache's write lock but no track lock. The fix-adding workers announce their invalidation callbacks after
+     * releasing the track lock, before acquiring the cache lock. The query waits for those announcements, never
+     * for completion of the invalidations that require its cache lock.
+     * <p>
+     * Only that first computation participates in the one-shot rendezvous. In particular, {@link MaxSpeedCache#cache}
+     * must not wait for another test-thread arrival: extending a cached interval writes both its missing tail and
+     * its combined result. The final query deliberately exercises this nested path, which used to deadlock this
+     * test's reusable barriers (bug 6370). Futures propagate worker failures and every wait is bounded, including
+     * cleanup, so a failing regression cannot silently occupy a build worker indefinitely.
      */
     @Test
-    public void testMaxSpeedCacheRaceCondition() throws InterruptedException, BrokenBarrierException, TimeoutException {
-        final CyclicBarrier cacheBarrier = new CyclicBarrier(2);
-        final CyclicBarrier cacheDone = new CyclicBarrier(2);
-        // Tripped by the three fix-adding threads and by the first query's computeMaxSpeed(...) step so that the stale
-        // computation only completes once all three fix additions are known to be about to contend for the cache's
-        // write lock; replaces the former fixed Thread.sleep(1000) that merely hoped for this ordering.
-        final CyclicBarrier fixThreadsReadyToContend = new CyclicBarrier(4);
-        // Only the first query's stale computation must rendezvous with the three fix-adding threads at the barrier above.
-        // The second query later re-enters computeMaxSpeed(...) after those threads have finished, so it must not await the
-        // barrier (nobody else would ever reach it, deadlocking until the 20s timeout); this flag lets exactly one
-        // computeMaxSpeed(...) invocation wait on the barrier.
-        final AtomicBoolean firstComputeMaxSpeedAwaitsBarrier = new AtomicBoolean(true);
-        final DynamicGPSFixMovingTrackImpl<Object> track = new DynamicGPSFixMovingTrackImpl<Object>(new Object(), /* millisecondsOverWhichToAverage */ 30000l) {
+    @Timeout(30)
+    public void testMaxSpeedCacheRaceCondition() throws InterruptedException, ExecutionException, TimeoutException {
+        final CountDownLatch firstResultComputed = new CountDownLatch(/* count */ 1);
+        final CountDownLatch fixThreadsReadyToContend = new CountDownLatch(/* count */ 3);
+        final AtomicBoolean firstComputation = new AtomicBoolean(/* initialValue */ true);
+        final AtomicInteger cacheWrites = new AtomicInteger();
+        final DynamicGPSFixMovingTrackImpl<Object> track = new DynamicGPSFixMovingTrackImpl<Object>(new Object(),
+                /* millisecondsOverWhichToAverage */ 30000L) {
             private static final long serialVersionUID = 1L;
             @Override
             protected MaxSpeedCache<Object, GPSFixMoving> createMaxSpeedCache() {
                 return new MaxSpeedCache<Object, GPSFixMoving>(this) {
                     private static final long serialVersionUID = 1L;
                     @Override
-                    protected Pair<GPSFixMoving, Speed> computeMaxSpeed(TimePoint from, TimePoint to) {
+                    protected Pair<GPSFixMoving, Speed> computeMaxSpeed(final TimePoint from, final TimePoint to) {
                         final Pair<GPSFixMoving, Speed> result = super.computeMaxSpeed(from, to);
-                        if (firstComputeMaxSpeedAwaitsBarrier.compareAndSet(true, false)) {
+                        if (firstComputation.getAndSet(/* newValue */ false)) {
+                            firstResultComputed.countDown();
                             try {
-                                // wait until all three fix-adding threads have reached the barrier, i.e., are about to
-                                // contend for this cache's write lock, before letting the stale computation complete
-                                fixThreadsReadyToContend.await(20, TimeUnit.SECONDS);
-                            } catch (final InterruptedException | BrokenBarrierException | TimeoutException e) {
-                                throw new RuntimeException(e);
+                                assertTrue(fixThreadsReadyToContend.await(/* timeout */ 5, TimeUnit.SECONDS),
+                                        "All fix-adding workers must reach their invalidation callbacks");
+                            } catch (final InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                throw new AssertionError("Interrupted while coordinating the first computation", e);
                             }
                         }
                         return result;
                     }
                     @Override
-                    protected void cache(TimePoint from, TimePoint to, Pair<GPSFixMoving, Speed> fixAtMaxSpeed) {
-                        try {
-                            cacheBarrier.await();
-                        } catch (final InterruptedException | BrokenBarrierException e) {
-                            throw new RuntimeException(e);
+                    public void gpsFixReceived(final GPSFixMoving fix, final Object item, final boolean firstFixInTrack,
+                            final AddResult addedOrReplaced) {
+                        if (!firstFixInTrack) {
+                            fixThreadsReadyToContend.countDown();
                         }
+                        super.gpsFixReceived(fix, item, firstFixInTrack, addedOrReplaced);
+                    }
+                    @Override
+                    protected void cache(final TimePoint from, final TimePoint to,
+                            final Pair<GPSFixMoving, Speed> fixAtMaxSpeed) {
                         super.cache(from, to, fixAtMaxSpeed);
-                        try {
-                            cacheDone.await();
-                        } catch (final InterruptedException | BrokenBarrierException e) {
-                            throw new RuntimeException(e);
-                        }
+                        cacheWrites.incrementAndGet();
                     }
                 };
             }
         };
-        final GPSFixMoving fix1 = new GPSFixMovingImpl(new DegreePosition(0, 0), new MillisecondsTimePoint(0), new KnotSpeedWithBearingImpl(
-                1, new DegreeBearingImpl(123)), /* optionalTrueHeading */ null);
-        track.addGPSFix(fix1);
-        // The following getMaximumSpeedOverGround call will trigger a computeMaxSpeed(...) and a cache(...) call
-        final Thread firstQueryThread = new Thread(()->
-            assertEquals(1., track.getMaximumSpeedOverGround(new MillisecondsTimePoint(0), new MillisecondsTimePoint(7200000)).
-                getB().getKnots(), 0.01)); // produces a cache entry that ends
-        firstQueryThread.start();
-        // now don't release the cacheBarrier as yet but add more fixes; each thread announces at fixThreadsReadyToContend
-        // that it is about to acquire the cache's write lock so the stale computation above can complete deterministically
-        final Thread fix2Thread = new Thread(() -> {
-            final GPSFixMoving fix2 = new GPSFixMovingImpl(new DegreePosition(0, 0), new MillisecondsTimePoint(3600000),
-                    new KnotSpeedWithBearingImpl(2, new DegreeBearingImpl(123)), /* optionalTrueHeading */ null);
-            try {
-                fixThreadsReadyToContend.await(20, TimeUnit.SECONDS);
-            } catch (final InterruptedException | BrokenBarrierException | TimeoutException e) {
-                throw new RuntimeException(e);
-            }
-            track.addGPSFix(fix2);
+        final TimePoint from = new MillisecondsTimePoint(/* millis */ 0);
+        final TimePoint to = new MillisecondsTimePoint(/* millis */ 7200000);
+        final TimePoint extendedTo = new MillisecondsTimePoint(/* millis */ 10800000);
+        track.addGPSFix(createMaxSpeedCacheTestFix(/* millis */ 0, /* knots */ 1));
+        final ExecutorService executor = Executors.newFixedThreadPool(/* nThreads */ 4, (final Runnable task) -> {
+            final Thread worker = new Thread(task, "max-speed-cache-regression");
+            // Even an uninterruptible production-lock regression must not keep the test JVM alive after failure.
+            worker.setDaemon(true);
+            return worker;
         });
-        fix2Thread.start();
-        final Thread fix3Thread = new Thread(() -> {
-            final GPSFixMoving fix3 = new GPSFixMovingImpl(new DegreePosition(0, 0), new MillisecondsTimePoint(7200000),
-                    new KnotSpeedWithBearingImpl(1, new DegreeBearingImpl(123)), /* optionalTrueHeading */ null);
-            try {
-                fixThreadsReadyToContend.await(20, TimeUnit.SECONDS);
-            } catch (final InterruptedException | BrokenBarrierException | TimeoutException e) {
-                throw new RuntimeException(e);
+        try {
+            final Future<Pair<GPSFixMoving, Speed>> firstQuery = executor.submit(
+                    () -> track.getMaximumSpeedOverGround(from, to));
+            final List<Future<?>> fixAdditions = new ArrayList<>();
+            for (final GPSFixMoving fix : new GPSFixMoving[] {
+                    createMaxSpeedCacheTestFix(/* millis */ 3600000, /* knots */ 2),
+                    createMaxSpeedCacheTestFix(/* millis */ 7200000, /* knots */ 1),
+                    createMaxSpeedCacheTestFix(/* millis */ 10800000, /* knots */ 1) }) {
+                fixAdditions.add(executor.submit(() -> {
+                    assertTrue(firstResultComputed.await(/* timeout */ 5, TimeUnit.SECONDS),
+                            "The original result must be computed before adding fixes");
+                    track.addGPSFix(fix);
+                    return null;
+                }));
             }
-            track.addGPSFix(fix3);
-        });
-        fix3Thread.start();
-        final Thread fix4Thread = new Thread(() -> {
-            final GPSFixMoving fix4 = new GPSFixMovingImpl(new DegreePosition(0, 0), new MillisecondsTimePoint(10800000),
-                    new KnotSpeedWithBearingImpl(1, new DegreeBearingImpl(123)), /* optionalTrueHeading */ null);
-            try {
-                fixThreadsReadyToContend.await(20, TimeUnit.SECONDS);
-            } catch (final InterruptedException | BrokenBarrierException | TimeoutException e) {
-                throw new RuntimeException(e);
+            assertEquals(/* expected */ 1., firstQuery.get(/* timeout */ 5, TimeUnit.SECONDS).getB().getKnots(),
+                    /* delta */ 0.01);
+            for (final Future<?> fixAddition : fixAdditions) {
+                fixAddition.get(/* timeout */ 5, TimeUnit.SECONDS);
             }
-            track.addGPSFix(fix4);
-        });
-        fix4Thread.start();
-        cacheBarrier.await(); // releasing the creation of the cache entry from way above; this would now add a stale entry
-        // that would have been invalidated by all the GPS fixes above
-        cacheDone.await(); // wait for the caching to have completed; the first query now releases the cache's write lock,
-        // letting the three fix-adding threads perform their invalidations
-        firstQueryThread.join(); // stale entry has been produced; also surfaces any assertion failure from that thread
-        fix2Thread.join(); // ensure all three invalidations have happened-before the second query below
-        fix3Thread.join();
-        fix4Thread.join();
-        final double maxSpeed[] = new double[1];
-        final CyclicBarrier testDone = new CyclicBarrier(2);
-        final Thread secondQueryThread = new Thread(() -> {
-            maxSpeed[0] = track.getMaximumSpeedOverGround(new MillisecondsTimePoint(0), new MillisecondsTimePoint(7200000)).
-                    getB().getKnots();
-            try {
-                testDone.await();
-            } catch (final Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
-        secondQueryThread.start();
-        cacheBarrier.await(20, TimeUnit.SECONDS);
-        cacheDone.await(20, TimeUnit.SECONDS);
-        testDone.await();
-        secondQueryThread.join();
-        assertEquals(2., maxSpeed[0], 0.1);
+            final Future<?> verification = executor.submit(() -> {
+                assertEquals(/* expected */ 2., track.getMaximumSpeedOverGround(from, to).getB().getKnots(),
+                        /* delta */ 0.01, "The stale result must have been invalidated");
+                // A longer query now necessarily caches its missing tail and then the combined interval.
+                final int writesBeforeExtension = cacheWrites.get();
+                assertEquals(/* expected */ 2., track.getMaximumSpeedOverGround(from, extendedTo).getB().getKnots(),
+                        /* delta */ 0.01);
+                assertEquals(/* expected */ 2, cacheWrites.get() - writesBeforeExtension,
+                        "Both cache calls must finish without another test-thread rendezvous");
+            });
+            verification.get(/* timeout */ 5, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(/* timeout */ 5, TimeUnit.SECONDS),
+                    "All maximum-speed test workers must terminate, including after failure");
+        }
+    }
+
+    private GPSFixMoving createMaxSpeedCacheTestFix(final long millis, final double knots) {
+        return new GPSFixMovingImpl(new DegreePosition(/* latDeg */ 0, /* lngDeg */ 0),
+                new MillisecondsTimePoint(millis), new KnotSpeedWithBearingImpl(knots,
+                        new DegreeBearingImpl(/* degrees */ 123)), /* optionalTrueHeading */ null);
     }
 
     @Test

@@ -16,6 +16,82 @@ It contains also some files:
  - Manifest.txt -> manifest used to create the test.jar file
 
 ********************************************
+     TracAPI 5.2.1
+********************************************
+This is a final version. It keeps the backward compatibility: no code changes are needed.
+
+  Release date: 09/12/2026
+
+ 1) Security
+
+ - Encrypted connections to the TracTrac servers: the live and stored data connections to
+   any *.tractrac.com server use TLS (tcp:// becomes tcps://), so the API token and the data
+   travel encrypted, also with the parameter files that still contain tcp:// URLs. The server
+   certificate and the host name are verified. The connections to other hosts (localhost or
+   IP addresses) don't change.
+   The client needs outbound access to the same ports as before (e.g. 4400 and 4401).
+    (Requested by Axel Uhl, 03/12/2026)
+
+ - Safer HTTP redirects when the API token is sent (parameter files, MTB files and race
+   lists): at most 5 redirects, no redirects from HTTPS to HTTP, and the token is only sent
+   to the original host or to *.tractrac.com.
+    (Requested by Axel Uhl, 03/12/2026)
+
+********************************************
+     TracAPI 5.2.0
+********************************************
+This is a final version. It keeps the backward compatibility for the code that uses the API.
+The code that implements ISensorData or IRaceSubscriber has to implement the new methods.
+
+  Release date: 02/12/2026
+
+ 1) Features
+
+ - Receiving the wind estimated by the server for a race:
+  1) New interface IEstimatedWind (package com.tractrac.model.lib.api.wind), with the methods:
+     - getDirection: the direction where the wind comes from, in compass degrees (0 is the
+       north and 90 is the east). It is calculated from the movement of the competitors.
+     - getConfidence: the confidence of the estimated direction (from 0 to 1).
+     - getSpeed: the estimated wind speed, in knots. It will be NULL if it was not calculated.
+  2) New listener IRaceEstimatedWindListener, with two methods:
+     - gotEstimatedWind: invoked when an estimated wind of the race arrives.
+     - estimatedWindReplaced: invoked when the server has calculated the estimated wind
+       again. All the estimated winds received before are not valid anymore and the new
+       series arrives after this event.
+  3) Adding three new methods to the IRaceSubscriber interface:
+     - subscribeEstimatedWind(listener): uses the tracking start and end times.
+     - subscribeEstimatedWind(listener, fromTime, toTime)
+     - unsubscribeEstimatedWind(listener)
+    (Requested by Jorge Piera, 26/11/2026)
+
+ - Adding a custom method to the ISensorData interface for each dimension that was already
+   received but that could only be read using the raw format. All of them will be NULL if
+   there is not a measure for this dimension at this time. IMPORTANT: these dimensions only
+   have values in the Extreme Sailing Series (ESS) events that used the advanced trackers.
+   For any other event they will be NULL:
+  1) getApparentWindSpeed: in knots.
+  2) getApparentWindAngle: in degrees, relative to the bow.
+  3) getCourseOverGround: in degrees.
+  4) getWaterDepth: in meters, from the sensor to the ground.
+  5) getSpeedThroughWater: in knots.
+  6) getWaterTemperature: in degrees Celsius.
+  7) getMagneticCourse: in degrees, relative to the magnetic north.
+  8) getRoll: in degrees.
+  9) getPitch: in degrees.
+  10) getLongitude: in decimal degrees, positive to the east.
+  11) getLatitude: in decimal degrees, positive to the north.
+
+ - Adding the getValues method to the ISensorData interface: a map (that can't be modified)
+   with all the dimensions that have a value at this time. The key is the name of the method
+   without the "get" (e.g. "heel" or "waterDepth").
+    (Requested by Jorge Piera, 27/11/2026)
+
+ 2) Documentation
+
+ - IPosition: documenting the units of getTrueHeading (degrees from true north, clockwise),
+   getHeel (degrees, positive to starboard and negative to port) and getAcceleration (m/s2).
+
+********************************************
      TracAPI 5.1.3
 ********************************************
 This is a final version. It keeps the backward compatibility.
