@@ -1,10 +1,17 @@
 #!/bin/bash
-for i in $( `dirname "${0}"`/findSailingAnalyticsServers ); do
-  echo " *** $i ***"
-  instances=$( ssh -A root@$i 'cd /home/sailing/servers; for j in `ls`; do echo -n $j; if grep -q REPLICATE_MASTER_SERVLET_HOST=\"security-service.sapsailing.com\" $j/env.sh; then echo -n " (Primary) "; else echo -n " (Replica) "; fi; ( . $j/env.sh >/dev/null 2>&1; echo $SERVER_PORT ); done' )
+# Lists all instances tagged with "sailing-analytics-server", showing each instance's public IP address,
+# followed by the value of its "sailing-analytics-server" tag (if non-empty), and the server processes
+# configured on it. An optional first argument filters the server process lines using grep.
+while IFS=$'\t' read -r i tag; do
+  if [ -n "${tag}" ]; then
+    echo " *** $i (${tag}) ***"
+  else
+    echo " *** $i ***"
+  fi
+  instances=$( ssh -n -o StrictHostKeyChecking=no -A root@$i 'cd /home/sailing/servers; for j in `ls`; do echo -n $j; if grep -q REPLICATE_MASTER_SERVLET_HOST=\"security-service.sapsailing.com\" $j/env.sh; then echo -n " (Primary) "; else echo -n " (Replica) "; fi; ( . $j/env.sh >/dev/null 2>&1; echo $SERVER_PORT ); done' )
   if [ -n "${1}" ]; then
     echo "${instances}" | grep "${1}"
   else
     echo "${instances}"
   fi
-done
+done < <( aws ec2 describe-instances --filters Name=tag-key,Values=sailing-analytics-server | jq -r '.Reservations[].Instances[] | ((.Tags // []) | map(select(.Key == "sailing-analytics-server"))[0].Value // "") as $tag | .NetworkInterfaces[].PrivateIpAddresses[].Association.PublicIp | "\(.)\t\($tag)"' )
