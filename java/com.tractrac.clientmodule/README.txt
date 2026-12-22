@@ -16,6 +16,28 @@ It contains also some files:
  - Manifest.txt -> manifest used to create the test.jar file
 
 ********************************************
+     TracAPI 5.2.2
+********************************************
+This is a final version. It keeps the backward compatibility: no code changes are needed.
+
+  Release date: 21/12/2026
+
+ 1) Reliability
+
+ - Changes are no longer lost on reconnections: the changes of the race, the competitors,
+   the entries and the map items (e.g. a new race start time) made while the connection with
+   the data server was down are sent when the API connects again. Only the latest version of
+   each changed object is sent. Old data servers keep working as before. (Requested by Jorge
+   Piera, 16/12/2026)
+
+ 2) Times with milliseconds
+
+ - The times of the parameter files can carry milliseconds ("yyyy-MM-dd HH:mm:ss.SSS"), e.g.
+   the official finish times: IRaceCompetitor.getOfficialFinishTime() now keeps them. The
+   files without milliseconds are read as before. Older versions of the API read these times
+   without the milliseconds.
+
+********************************************
      TracAPI 5.2.1
 ********************************************
 This is a final version. It keeps the backward compatibility: no code changes are needed.
