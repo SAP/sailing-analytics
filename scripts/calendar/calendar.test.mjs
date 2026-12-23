@@ -2,9 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { PDFDocument } from 'pdf-lib';
-import fontkit from '@pdf-lib/fontkit';
-import * as PDFLib from 'pdf-lib';
+import { runInThisContext } from 'node:vm';
 import { prepareDocument } from '../../docs/calendar/pdf.js';
 import { LAYOUT, scene, monthDays, cropBox, wrapLabel } from '../../docs/calendar/layout.js';
 import { wordBreaks } from '../../docs/calendar/hyphenation.js';
@@ -12,6 +10,10 @@ import { LOCALES, MONTHS, supportedLocale } from '../../docs/calendar/locales.js
 import { preferredLocale, setLocale, t } from '../../docs/calendar/i18n.js';
 import { buildCandidates, photoClasses, sourceURL, eventURL, configureTransport, loadGalleries } from '../../docs/calendar/sources.js';
 import { Selection, allowed, validateManifest, portablePhoto } from '../../docs/calendar/selection.js';
+// Exercise the exact browser bundles, including their resolved embedded modules.
+for (const file of ['pdf-lib.min.js', 'fontkit.min.js']) runInThisContext(await readFile(new URL(`../../docs/calendar/vendor/${file}`, import.meta.url), 'utf8'));
+const { PDFLib, fontkit } = globalThis;
+const { PDFDocument } = PDFLib;
 const document = await PDFDocument.create();
 document.registerFontkit(fontkit);
 const fonts = { regular: await document.embedFont(await readFile(new URL('../../docs/calendar/assets/DejaVuSans.ttf', import.meta.url))),

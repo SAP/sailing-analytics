@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  licenses: 'Drittanbieter-Lizenzen',
   title: 'Kalenderstudio', eyebrow: 'Segeln liebt Fotografie', heading: 'Dein Jahr. Dein Segeln.',
   intro: 'Dreizehn Fotos aus den Bildergalerien der Veranstaltungen. Gestalte deinen Kalender.',
   instructions: 'Klicke auf ein Foto, um es auszutauschen. Passe den Ausschnitt an, verschiebe es in einen anderen Monat und lade deinen druckfertigen Kalender herunter.',

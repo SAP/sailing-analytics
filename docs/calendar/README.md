@@ -131,8 +131,17 @@ npm ci --ignore-scripts
 npm run vendor
 ```
 
-`vendor/provenance.json` records versions and hashes; third-party notices are
-included alongside the libraries and fonts. Runtime asset paths are relative,
+The PDF and font bundles are rebuilt from pinned modules with esbuild; the
+generator records every input and rejects unreviewed component versions. Tests
+exercise the resulting browser bundles, including font embedding. Repeat
+`npm run vendor` and check `git diff --exit-code -- ../../docs/calendar/vendor ../../docs/calendar/licenses.html ../../REUSE.toml` to verify reproducibility
+against a committed build. Review `vendor-components.json` and the supplementary
+notice provenance before upgrading dependencies.
+
+`vendor/provenance.json` records inputs and hashes; `vendor/components.json`
+records the complete incorporated npm inventory. Third-party notices are
+included alongside the libraries and fonts and linked visibly from the studio.
+Runtime asset paths are relative,
 so this feature works beneath the existing `/calendar/` path without a framework.
 See [VERIFICATION.md](VERIFICATION.md) for the live-browser/PDF checks and
 [THIRD_PARTY.md](THIRD_PARTY.md) for bundled-asset attribution.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  licenses: 'Third-party licenses',
   title: 'Calendar studio', eyebrow: 'Sailing loves photography', heading: 'Your year. Your sailing.',
   intro: 'Thirteen photographs from live event galleries. Make them yours.',
   instructions: 'Click a photograph to replace it. Adjust its crop, move it to another month, then download your print-ready calendar.',

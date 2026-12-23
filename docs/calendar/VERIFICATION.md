@@ -68,8 +68,43 @@ discovery completes before draft restoration is enabled. Locale imports never
 wait on selection state, and a completed language change cannot replace photos
 or overwrite their month-language setting. No reverse wait dependencies found.
 
-## Remaining deployment check
+## Bundle and production-origin follow-up
 
-The local live relay does not prove production CORS. Before publishing, configure
-the API environments and actual image hosts for `https://docs.sapsailing.com`,
-then verify discovery and export from that origin using direct requests.
+Rebuilt the PDF/font bundles from locked npm modules, replacing the opaque fontkit
+fork with upstream fontkit 2.0.4. All fourteen tests now exercise the exact shipped
+browser bundles. The inventory covers eighteen incorporated npm packages, their
+derived code/data notices, both pattern datasets, fonts and the logo. Notices and
+REUSE expressions include the Zlib, Apache, Adobe font-metric, HarfBuzz, ICU and
+Unicode terms omitted by a top-level MIT-only annotation. The footer links a
+readable notice page in all twelve studio languages.
+
+The two repaired buckets (`austrian-sailing-league-media` and
+`kieler-woche-2020-media`) now allow `Origin: https://docs.sapsailing.com`;
+all eighteen sampled API/image header checks passed.
+
+A fresh browser context loaded the unpublished local static files through a
+Playwright route override at **https://docs.sapsailing.com/calendar/**. Only the
+documentation host was intercepted. All API/image requests went directly to live
+hosts, with normal browser CORS enforcement and no Python relay:
+
+* Six environments and 10,570 candidates discovered, including `lyc` and `my`.
+* Thirteen photos loaded; two concurrent replacements changed exactly those pages,
+  preserved another page's 0.23 crop focus, and disabled export until completion.
+* All twelve studio/month languages retained the photographs and fit at 390 pixels.
+* Chinese and Japanese PDFs exported, thirteen pages each; saved selection import
+  restored thirteen photos and its Chinese month-language setting.
+* Re-imported the saved manifest and repeated all language switches and both
+  exports with click-event instrumentation: photographs stayed unchanged. Both
+  rechecked PDFs contain all twelve month labels, and all twenty-four decoded
+  monthly QR destinations match the manifest and PDF annotations. Poppler and
+  MuPDF reported no font/reader warnings; a rendered page was visually checked.
+* No JavaScript errors, failed network requests or relay requests occurred.
+* The footer's notice page opened and contained the compression/font-shaping
+  notices; it also fit at 390 pixels. The test context was closed afterward.
+
+This establishes the direct production-origin request path before merge, not a
+completed GitHub Pages deployment. After merge, verify the actual published URL
+and Pages deployment result. Eclipse dependency approval remains a separate step;
+the read-only Dash scan approved fifteen of eighteen npm coordinates and left
+pdf-lib, @pdf-lib/standard-fonts and @pdf-lib/upng for further review. It does not
+independently approve the derived data, fonts, patterns or logo.

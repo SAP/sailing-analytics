@@ -89,40 +89,16 @@ SPDX-FileCopyrightText = "2024 flags contributors."
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = ["docs/calendar/vendor/pdf-lib.min.js*", "docs/calendar/vendor/fontkit.min.js*", "docs/calendar/vendor/qrcode.js*"]
-precedence = "override"
-SPDX-FileCopyrightText = ["Andrew Dillon and pdf-lib contributors", "2014-present Devon Govett and fontkit contributors", "2009 Kazuhiko Arase"]
-SPDX-License-Identifier = "MIT"
-
-[[annotations]]
 path = ["docs/calendar/assets/DejaVuSans*.ttf", "docs/calendar/assets/FONT-LICENSE.txt"]
 precedence = "override"
 SPDX-FileCopyrightText = "2003 Bitstream, Inc.; DejaVu changes are in the public domain"
 SPDX-License-Identifier = "Bitstream-Vera"
 
 [[annotations]]
-path = "docs/calendar/assets/sap-white.svg"
+path = ["docs/calendar/assets/sap-white.svg", "docs/calendar/assets/LOGO-LICENSE.txt"]
 precedence = "override"
 SPDX-FileCopyrightText = "Simple Icons contributors"
 SPDX-License-Identifier = "CC0-1.0"
-
-[[annotations]]
-path = ["docs/calendar/vendor/hyphen.js", "docs/calendar/vendor/hyphen.js.LICENSE"]
-precedence = "override"
-SPDX-FileCopyrightText = "2026 Yevhen Tiurin"
-SPDX-License-Identifier = "ISC"
-
-[[annotations]]
-path = ["docs/calendar/vendor/hyphen-de.js*", "docs/calendar/vendor/licenses/hyphen-de-1996-upstream.txt"]
-precedence = "override"
-SPDX-FileCopyrightText = ["2026 Yevhen Tiurin", "2013-2024 Stephan Hennig, Werner Lemberg, Günter Milde, Sander van Geloven, Georg Pfeiffer, Gisbert W. Selke, Tobias Wendorf, Keno Wehr"]
-SPDX-License-Identifier = "ISC AND MIT"
-
-[[annotations]]
-path = ["docs/calendar/vendor/hyphen-en.js*", "docs/calendar/vendor/licenses/hyphen-en-us-upstream.txt"]
-precedence = "override"
-SPDX-FileCopyrightText = ["2026 Yevhen Tiurin", "1990, 2004, 2005 Gerard D.C. Kuiken"]
-SPDX-License-Identifier = "ISC AND FSFAP"
 
 [[annotations]]
 path = ["docs/calendar/assets/CalendarMonths.ttf", "docs/calendar/assets/MONTH-FONT-LICENSE.txt"]
@@ -130,14 +106,227 @@ precedence = "override"
 SPDX-FileCopyrightText = "2014-2021 Adobe"
 SPDX-License-Identifier = "OFL-1.1"
 
+# Generated calendar vendor annotations; see scripts/calendar/vendor.mjs
+
 [[annotations]]
-path = ["docs/calendar/vendor/licenses/pako.txt", "docs/calendar/vendor/licenses/@pdf-lib-upng.txt", "docs/calendar/vendor/licenses/@pdf-lib-standard-fonts.txt"]
+path = ["docs/calendar/vendor/pdf-lib.min.js","docs/calendar/vendor/pdf-lib.min.js.LICENSE"]
 precedence = "override"
-SPDX-FileCopyrightText = ["2014-2017 Vitaly Puzrin and Andrei Tuputcyn", "2017 Photopea", "2018 Andrew Dillon"]
+SPDX-FileCopyrightText = ["2018 Andrew Dillon","2015–2018 Christopher Brown","Adobe Systems Incorporated","2012 Niklas von Hertzen","2017 Photopea","2014-2017 Vitaly Puzrin and Andrei Tuputcyn","1995-2013 Jean-loup Gailly and Mark Adler","Andrew Dillon and pdf-lib contributors","Microsoft Corporation"]
+SPDX-License-Identifier = "0BSD AND APAFML AND MIT AND Zlib"
+
+[[annotations]]
+path = ["docs/calendar/vendor/fontkit.min.js","docs/calendar/vendor/fontkit.min.js.LICENSE"]
+precedence = "override"
+SPDX-FileCopyrightText = ["The swc project authors","2014 Jameson Little","Devon Govett","2013-2015 Google Inc.","2011-2015 Paul Vorbach","2017 Evgeny Poberezkin","2014-present Devon Govett","2012 Niklas von Hertzen","Google, Inc.","Red Hat, Inc.","Unicode, Inc.","Apple Computer, Inc.","2015-present Devon Govett","2003-2019 Joergen Ibsen","2018 unicode-properties contributors","2018 unicode-trie contributors","1995-2015 International Business Machines Corporation and others"]
+SPDX-License-Identifier = "Apache-2.0 AND ICU AND MIT AND MIT-Modern-Variant AND Unicode-3.0 AND Zlib"
+
+[[annotations]]
+path = ["docs/calendar/vendor/qrcode.js","docs/calendar/vendor/qrcode.js.LICENSE"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2009 Kazuhiko Arase"]
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = "docs/calendar/vendor/licenses/tslib.txt"
+path = ["docs/calendar/vendor/hyphen.js","docs/calendar/vendor/hyphen.js.LICENSE"]
 precedence = "override"
-SPDX-FileCopyrightText = "Microsoft Corporation"
+SPDX-FileCopyrightText = ["2026 Yevhen Tiurin"]
+SPDX-License-Identifier = "ISC"
+
+[[annotations]]
+path = ["docs/calendar/vendor/hyphen-de.js","docs/calendar/vendor/hyphen-de.js.LICENSE"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Yevhen Tiurin","2013-2024 Deutschsprachige Trennmustermannschaft"]
+SPDX-License-Identifier = "ISC AND MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/hyphen-en.js","docs/calendar/vendor/hyphen-en.js.LICENSE"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Yevhen Tiurin","1990, 2004, 2005 Gerard D.C. Kuiken"]
+SPDX-License-Identifier = "ISC AND FSFAP"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/@pdf-lib-standard-fonts.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2018 Andrew Dillon","2015–2018 Christopher Brown","Adobe Systems Incorporated","2012 Niklas von Hertzen"]
+SPDX-License-Identifier = "MIT AND APAFML"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/@pdf-lib-upng.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2017 Photopea"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/pako.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2014-2017 Vitaly Puzrin and Andrei Tuputcyn","1995-2013 Jean-loup Gailly and Mark Adler"]
+SPDX-License-Identifier = "MIT AND Zlib"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/pdf-lib.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Andrew Dillon and pdf-lib contributors"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/tslib.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Microsoft Corporation"]
 SPDX-License-Identifier = "0BSD"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/@swc-helpers.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["The swc project authors"]
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/base64-js.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2014 Jameson Little"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/brotli.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Devon Govett","2013-2015 Google Inc."]
+SPDX-License-Identifier = "MIT AND Apache-2.0"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/clone.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2011-2015 Paul Vorbach"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/dfa.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Devon Govett"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/fast-deep-equal.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2017 Evgeny Poberezkin"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/fontkit.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2014-present Devon Govett","2012 Niklas von Hertzen","Google, Inc.","Red Hat, Inc.","Unicode, Inc.","Apple Computer, Inc."]
+SPDX-License-Identifier = "MIT AND MIT-Modern-Variant AND Unicode-3.0"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/restructure.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2015-present Devon Govett"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/tiny-inflate.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2015-present Devon Govett","2003-2019 Joergen Ibsen"]
+SPDX-License-Identifier = "MIT AND Zlib"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/unicode-properties.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2018 unicode-properties contributors","Unicode, Inc."]
+SPDX-License-Identifier = "MIT AND Unicode-3.0"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/unicode-trie.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2018 unicode-trie contributors","1995-2015 International Business Machines Corporation and others"]
+SPDX-License-Identifier = "MIT AND ICU"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/qrcode-generator.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2009 Kazuhiko Arase"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/hyphen.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Yevhen Tiurin"]
+SPDX-License-Identifier = "ISC"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/fontkit-upstream.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2014-present Devon Govett"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/base64-arraybuffer.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2012 Niklas von Hertzen"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/harfbuzz.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Google, Inc.","Red Hat, Inc.","HarfBuzz contributors"]
+SPDX-License-Identifier = "MIT-Modern-Variant"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/unicode.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["1991-2026 Unicode, Inc."]
+SPDX-License-Identifier = "Unicode-3.0"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/tinf.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2003-2019 Joergen Ibsen"]
+SPDX-License-Identifier = "Zlib"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/adobe-afm.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Adobe Systems Incorporated"]
+SPDX-License-Identifier = "APAFML"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/apache-2.0.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["The Apache Software Foundation"]
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/qrcode-upstream.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2009 Kazuhiko Arase"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/hyphen-de-1996-upstream.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2013-2024 Deutschsprachige Trennmustermannschaft"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/hyphen-en-us-upstream.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["1990, 2004, 2005 Gerard D.C. Kuiken"]
+SPDX-License-Identifier = "FSFAP"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/apple-mappings.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Apple Computer, Inc.","Unicode, Inc."]
+SPDX-License-Identifier = "Unicode-3.0"
+
+[[annotations]]
+path = ["docs/calendar/vendor/licenses/icu.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["1995-2015 International Business Machines Corporation and others"]
+SPDX-License-Identifier = "ICU"
+
+[[annotations]]
+path = ["docs/calendar/licenses.html"]
+precedence = "override"
+SPDX-FileCopyrightText = ["SAP SE or an SAP affiliate company and sailing-analytics contributors","Bitstream, Inc.; DejaVu changes are in the public domain","Adobe","Simple Icons contributors","2018 Andrew Dillon","2015–2018 Christopher Brown","Adobe Systems Incorporated","2012 Niklas von Hertzen","2017 Photopea","2014-2017 Vitaly Puzrin and Andrei Tuputcyn","1995-2013 Jean-loup Gailly and Mark Adler","Andrew Dillon and pdf-lib contributors","Microsoft Corporation","The swc project authors","2014 Jameson Little","Devon Govett","2013-2015 Google Inc.","2011-2015 Paul Vorbach","2017 Evgeny Poberezkin","2014-present Devon Govett","Google, Inc.","Red Hat, Inc.","Unicode, Inc.","Apple Computer, Inc.","2015-present Devon Govett","2003-2019 Joergen Ibsen","2018 unicode-properties contributors","2018 unicode-trie contributors","1995-2015 International Business Machines Corporation and others","2009 Kazuhiko Arase","2026 Yevhen Tiurin","2013-2024 Deutschsprachige Trennmustermannschaft","1990, 2004, 2005 Gerard D.C. Kuiken","HarfBuzz contributors","1991-2026 Unicode, Inc.","The Apache Software Foundation"]
+SPDX-License-Identifier = "0BSD AND APAFML AND Apache-2.0 AND Bitstream-Vera AND CC0-1.0 AND FSFAP AND ICU AND ISC AND MIT AND MIT-Modern-Variant AND OFL-1.1 AND Unicode-3.0 AND Zlib"
+# End generated calendar vendor annotations

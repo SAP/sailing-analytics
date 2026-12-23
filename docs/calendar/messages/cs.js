@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  licenses: 'Licence třetích stran',
   title: 'Kalendářové studio', eyebrow: 'Jachting miluje fotografii', heading: 'Váš rok. Váš jachting.',
   intro: 'Třináct fotografií z galerií závodů. Vytvořte si vlastní kalendář.',
   instructions: 'Kliknutím fotografii vyměníte. Upravte výřez, přesuňte ji do jiného měsíce a stáhněte si kalendář připravený k tisku.',

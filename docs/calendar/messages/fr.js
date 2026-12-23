@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  licenses: 'Licences tierces',
   title: 'Atelier calendrier', eyebrow: 'La voile aime la photographie', heading: 'Votre année. Votre passion de la voile.',
   intro: 'Treize photos issues des galeries des événements. Créez votre calendrier.',
   instructions: 'Cliquez sur une photo pour la remplacer. Ajustez son cadrage, déplacez-la vers un autre mois, puis téléchargez votre calendrier prêt à imprimer.',

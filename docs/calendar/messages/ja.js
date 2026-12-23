@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  licenses: 'サードパーティーのライセンス',
   title: 'カレンダースタジオ', eyebrow: 'セーリングと写真の出会い', heading: 'あなたの一年。あなたのセーリング。',
   intro: '大会ギャラリーから13枚の写真を選んで、自分だけのカレンダーを。',
   instructions: '写真をクリックして差し替えられます。切り抜き位置を調整し、別の月に移動して、印刷用カレンダーをダウンロードしましょう。',

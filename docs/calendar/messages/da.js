@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  licenses: 'Tredjepartslicenser',
   title: 'Kalenderstudie', eyebrow: 'Sejlsport elsker fotografi', heading: 'Dit år. Din sejlsport.',
   intro: 'Tretten fotografier fra stævnernes billedgallerier. Skab din egen kalender.',
   instructions: 'Klik på et fotografi for at udskifte det. Juster beskæringen, flyt det til en anden måned, og hent din trykklare kalender.',

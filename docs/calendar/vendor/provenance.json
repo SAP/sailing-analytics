@@ -1,53 +1,1411 @@
 [
   {
-    "name": "pdf-lib",
-    "version": "1.17.1",
     "file": "pdf-lib.min.js",
-    "sha256": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f",
-    "source": "https://www.npmjs.com/package/pdf-lib/v/1.17.1"
+    "license": "0BSD AND APAFML AND MIT AND Zlib",
+    "sha256": "57a3cceb5714d1700fdb907db67c52f63f9451763485f0147c836bd0d89a86c1",
+    "components": [
+      "@pdf-lib/standard-fonts",
+      "@pdf-lib/upng",
+      "pako",
+      "pdf-lib",
+      "tslib"
+    ],
+    "transformation": "esbuild 0.27.2; browser IIFE, ES2022, minified, template literals lowered; module dependencies resolved by package-lock.json",
+    "inputs": [
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Courier-Bold.compressed.json",
+        "sha256": "cb2a46f5132f0de139e2d895b8f790d7c0a6964492c06c3bd9c18e658caaa909"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Courier-BoldOblique.compressed.json",
+        "sha256": "3753fd9a852366a172ae32034938bae24727fa3f45fbf29e422ac38d6b223cb2"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Courier-Oblique.compressed.json",
+        "sha256": "546fdc634a5a2f4a65963d101f2553a1ab3bf45ad37354b858ad7736dd8c9c83"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Courier.compressed.json",
+        "sha256": "819a1c090a746d893f70cc381a50084d43b7f02fda65c931c8e14e35c6a7d31d"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Encoding.js",
+        "sha256": "2b2a39ac43003d8a6f304087a3b77212a435d68d64f90f3380cca6f1538e6e2f"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Font.js",
+        "sha256": "b19712041231d1303e713082654cf61b9f2793a0df5a12bdb290ba68ad7fa310"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Helvetica-Bold.compressed.json",
+        "sha256": "b806722742735b44f673e07a4698c80ee30df16aef68bb7032140d6eff818a40"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Helvetica-BoldOblique.compressed.json",
+        "sha256": "cd4a6591a193059164867a6d6beb6040e991eed8457e9d4a61b3cdf7c35b3a50"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Helvetica-Oblique.compressed.json",
+        "sha256": "7689493749ecf7cc43203151ac29a8e868d6c35acd5105721ab38a69b434ea1e"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Helvetica.compressed.json",
+        "sha256": "8cd283eb0e8ecdd37239770e05edb2102a70aea0afc57774826a76482d3249e9"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Symbol.compressed.json",
+        "sha256": "4c8ca8a84a4f94f46dd6b0595bee948b354a3b1df55ca809c7f0235efaac2ab7"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Times-Bold.compressed.json",
+        "sha256": "dffb01c66e4b60353831f727e2f6d8d820a29b59e6b776c433ea1c04dd9e11e0"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Times-BoldItalic.compressed.json",
+        "sha256": "e0e68d85d2a41d25948cd249ae3db72dad9199fec759656e2716bafdb179bcb0"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Times-Italic.compressed.json",
+        "sha256": "2134529f8bbceeaf9357142d321fd515a45f2956a58feeed3e00ea16c8cf3554"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/Times-Roman.compressed.json",
+        "sha256": "7b67c960348d002298a7e6c6f6a2c8dbcf6ec2d7307bf03cdd4afe90b242e442"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/ZapfDingbats.compressed.json",
+        "sha256": "f806e691a8c4e4d04423f45d7bc23c2f77fd54998ea262d9cef77c2cd9ab90dd"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/all-encodings.compressed.json",
+        "sha256": "61667dd159c305128c2c3fe7422dc775aaa6dce0254e52b968e13350c26e44a1"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/index.js",
+        "sha256": "3a58767eb60591d2c1558c74f57d47ac1dd1e283e3bde0283647b906eca1aebc"
+      },
+      {
+        "file": "node_modules/@pdf-lib/standard-fonts/es/utils.js",
+        "sha256": "dbd0352f9210373b1621123e91d417b45b56e47034549ffec5deda649d98afd0"
+      },
+      {
+        "file": "node_modules/@pdf-lib/upng/UPNG.js",
+        "sha256": "d9d16f6766c3fdc0cbc5ff61a3256829f33f42c05b4a045a018e83319f162289"
+      },
+      {
+        "file": "node_modules/pako/index.js",
+        "sha256": "e7ec4e35d94d01a2e4ee5dca62b8fb08ac7411596edb54b398651f4eb563561d"
+      },
+      {
+        "file": "node_modules/pako/lib/deflate.js",
+        "sha256": "a19a5dee5ac13a5bec54c15629bcd3449a0a7f15410d0ab582c1efc797a01bb0"
+      },
+      {
+        "file": "node_modules/pako/lib/inflate.js",
+        "sha256": "18b7dd3b012a1105f3280737107a5a6f32a97c7036849dba7bd1f1e54cda9f53"
+      },
+      {
+        "file": "node_modules/pako/lib/utils/common.js",
+        "sha256": "6e7878274f7e0f42e7cfb379933b447df3045b9139501f797ed29adf1affde14"
+      },
+      {
+        "file": "node_modules/pako/lib/utils/strings.js",
+        "sha256": "bf827ddd52c2e998196adb640ae1192f7dc49ce5e6e5926e86198feeb94542a8"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/adler32.js",
+        "sha256": "99618eb68a96858148e2dd56f478aa7e4321c434f5f2ee6c57f59c0c568f0596"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/constants.js",
+        "sha256": "e0c4148ed267a27f03aba9f9a34cba4bade2090c0f12905907539e38c842abbc"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/crc32.js",
+        "sha256": "213f85e8b2e52e2cf6f7634897197400f7ddaed587274f160045f0b548ec21da"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/deflate.js",
+        "sha256": "4b9b71ae7f42e506fe1fb134f1c21b944ef2b7ef79667ba1fe59eb963c353d22"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/gzheader.js",
+        "sha256": "8fa0b4995cea477be96b8783a7d6c7cf5fec96765c2108c3bd52e77104bfdbd3"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/inffast.js",
+        "sha256": "b1beb3b55270e8338f23fc397132d179942d5866153ca4e9be264200b00c0d44"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/inflate.js",
+        "sha256": "d31799a23f2ae87f0c52d21241c92278b41d23bb5365b452f2706d41b00c4245"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/inftrees.js",
+        "sha256": "75f75d8ae4a7bed86f90a4a38f70c5d95e807515e9326801f9a073a7f2bf8bc7"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/messages.js",
+        "sha256": "eec5f5d6b8120ada9cd48a3ca0a253c64777906e835477b090e053434d38cf6c"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/trees.js",
+        "sha256": "718adbbf68f4343bf17d61edffd9d0788a96a93e4e191d857459d95257e614cf"
+      },
+      {
+        "file": "node_modules/pako/lib/zlib/zstream.js",
+        "sha256": "5fa10c7a59ca99113cf92d1260e56cbd6282e15afa85dc8a0eb8e8d6d2321298"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/PDFDocument.js",
+        "sha256": "8e650a4579506ec34862fef17869816f49371352ce9e292e74c3a664b04a3d19"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/PDFDocumentOptions.js",
+        "sha256": "59ec0dba96cc2ce14eb87b5d7c9f2eb56928797783aea094527252a1ffc48ce1"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/PDFEmbeddedFile.js",
+        "sha256": "ec8246875d3a0ceb4cd37732d509fa08b514215cf7af470e26da5b4787691566"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/PDFEmbeddedPage.js",
+        "sha256": "bc76668c76b43126b1692058b851dc2e9f1b77872a4bcbe451bb210b0e547d51"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/PDFFont.js",
+        "sha256": "221ee669b02158016bc95a9881dedd16c1eac42bfa89783dd54d9fa975ee4eb1"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/PDFImage.js",
+        "sha256": "0b2b2b3c7afc026e30031ac766cb92d3bd89ff0551236a04993b3646a773b3da"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/PDFJavaScript.js",
+        "sha256": "ba5c44a54f856b51b4c3e9b61051e3ef6dcdc579eba29ff618176e3a1766bb62"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/PDFPage.js",
+        "sha256": "626416ca326a357046858ea7013aa8238306e60f287aec60b014f21b7b4c7d86"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/PDFPageOptions.js",
+        "sha256": "36a3aad4087b0db258ff81da5f2f95487280e2c9f26f821b7974e4fc30ca527c"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/StandardFonts.js",
+        "sha256": "b390b7001f3f53a13cfaf0f0485298e7452d7cce02de7a42907fb9f9382ac6e1"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/colors.js",
+        "sha256": "c54aea0e7f9927c28db92321ab78bfb226905281b7e1d9faca0c6b94dc076f96"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/errors.js",
+        "sha256": "b1880cb55ed4453da03eb7e3b51b6cb1980dd8464c6c5fd6585ae99c149a068b"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/PDFButton.js",
+        "sha256": "a3c24bdac2b5bbf20e00b5f4da48f127ccf5ebd9607dd187d730e9fdfaa7031d"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/PDFCheckBox.js",
+        "sha256": "d3274b78ef4c424601392ecaf155965089165537f15adac6a55d87e2688246bf"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/PDFDropdown.js",
+        "sha256": "d4f36ad27a06d10bcf5e77cdc28c81a34382253afcc89859e407d453f77b0e23"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/PDFField.js",
+        "sha256": "ed5da923a22c2b661b582c0f8b6c70e7e33eb2ed6b4ecd9d8e1866769f9f51f7"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/PDFForm.js",
+        "sha256": "83e45c9c59448b9fe30b52083c3482944879d6377b6cfaae3812c1d2115314c2"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/PDFOptionList.js",
+        "sha256": "2711539f8b5603a4bca26daa9b20584ffc16973e0bdd626ffb43f25f311a6c9c"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/PDFRadioGroup.js",
+        "sha256": "d9ff190e72c43978ae13d0fdde9dae2b020cfc5f34ac447a5b43a86493959d32"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/PDFSignature.js",
+        "sha256": "c91e0052430dedfa98dd68cb538af7fbcaf1100dff1c2a2dcd07b9eca33d4b95"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/PDFTextField.js",
+        "sha256": "e2d8c3c5298203b4a202e580afd7c41390e6e39e865bd9986df635b37bb18e17"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/appearances.js",
+        "sha256": "2192526b73b68d46a3b0adcd7b8f62539860bd4350cce5220ebd7c303b280f88"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/form/index.js",
+        "sha256": "5932d3db817249606547203abe49670debc8e30d4fc684311a55c6b082a45c7c"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/image/alignment.js",
+        "sha256": "3b16f1ed839a9b2546e8d904bd26ffdbf5e15120ee2bf33a912976915061a601"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/image/index.js",
+        "sha256": "b4e4a22b5fdd2aa3807af580e98347141d97acaca3869e9b4a9df3734f2842c2"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/index.js",
+        "sha256": "4ca2e22bdb492f40bbc2c7bc47696ee80f3bab97c1a8f46c916faadf73744c90"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/objects.js",
+        "sha256": "083c468f617341c53585eefa41e67581d8b52c194d2fa70f042d208c1393778b"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/operations.js",
+        "sha256": "e53b9c0388d3a0b4abbc3b25c1c9580697d63e768bb28e4ea50af8add5d2a9cf"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/operators.js",
+        "sha256": "36c33b9f41f6d682f48d3847f53619cc7236f8641f81e0cbb52b2b51931c171c"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/rotations.js",
+        "sha256": "3791bf282d7b3505dfc4c4ec4f91e3073b5ed457336f2c9fb5632e5a0ae867e1"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/sizes.js",
+        "sha256": "98c30574010c9a4b992d9dc5a7429f3b3691e0eb2855cc8a33bd4da706642e37"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/svgPath.js",
+        "sha256": "1e4420c38fa42963e110ea2d5300328c098eec3743bd3e0b311afef6d7d3cfb9"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/text/alignment.js",
+        "sha256": "6e7e0770c1f7d20dcf5e33bf31eaff366296f37c3b615dcaea750d4eb34c6f55"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/text/index.js",
+        "sha256": "0c631d367932fd6de005a5543aa4b90c59447fc85d09e1a5fc13fa533fc1bdd0"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/api/text/layout.js",
+        "sha256": "f026a55f2c4e17ca91624f07e5be7f58871bbc4eb06fc394080bd75b7dfedc16"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/PDFContext.js",
+        "sha256": "efba0ca205e670835ceaef79b2e9c4647dd8eb0b02e28e857e34234d54307c37"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/PDFObjectCopier.js",
+        "sha256": "fc88de2d483f9ce516bcfd696abf0c07265f489566cdfdbe50e4c6025d068f46"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroButton.js",
+        "sha256": "63414aeee59f1a0b8a190c495e7452007cb0e2bc69e5da3fe2cf98da4ddc6191"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroCheckBox.js",
+        "sha256": "2e872d6056a2d27609714a3158a53d9aec10ed07a772327e30cdf4b25b32119f"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroChoice.js",
+        "sha256": "de28e862a47b39237ea1fb45a89c229b85279f27279e5a35a4ea2d330ac2ed29"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroComboBox.js",
+        "sha256": "3636a99cb7cb6ede8198357ecb6095c63605e30d7e2f16a6692b749b70d13be9"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroField.js",
+        "sha256": "bbb75ea6296f196ad9dab1f8ec995b1a537508981d9127fc2fb415abe0419e58"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroForm.js",
+        "sha256": "eed172129141707852be37d9cb2c46372e03f87bbfe91dbe542a5fa26c06b6b2"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroListBox.js",
+        "sha256": "4c5ec4c537c88ee1b5995ef75fcce8d6744a12ece6315434b06e691f7bf991f7"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroNonTerminal.js",
+        "sha256": "3f96945490d1fdc959a3d52a6070703454177a957abd2c46fc78170ec16107ae"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroPushButton.js",
+        "sha256": "c1041caa26e184bfed65dadfa5ef981fd7fcb763b6acfcc6209f3b914c61fad9"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroRadioButton.js",
+        "sha256": "86577f00da866a957ef56d0173636e101929a2b88d5cd04cc52d02ff7e9b1bc2"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroSignature.js",
+        "sha256": "ad36b1a9232c4b43e9c1acd59319215e337ea715bfcf87246b9c2fce3a1fe732"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroTerminal.js",
+        "sha256": "88a5c8a0667e34eece9876b74aeb6a24b7d78dced636956c81cee81cd3d57db1"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/PDFAcroText.js",
+        "sha256": "8d78243e1aebfd9dee2b63402a6c0be01a7629930432573b7ea15a2cb3532b62"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/flags.js",
+        "sha256": "a9ac6e322aee74ef6826e602ec417b6c49f7feb84d0c080454b44b778342a0a3"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/index.js",
+        "sha256": "b15e32abfdd5baef29af3de6972305e1e4845a87028bf7fd627639c6ed51f43a"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/acroform/utils.js",
+        "sha256": "6a1648885b77a3584f6fd7babdb40794c9695be4aa55f152b7a6368f3bedd832"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/annotation/AppearanceCharacteristics.js",
+        "sha256": "73a5ec50f8da61ac26f91b2840aeff1bc5aef989e6801b625f226de05c03d5e0"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/annotation/BorderStyle.js",
+        "sha256": "f6fe5f2fb3493571ff9988a721f16970e79effd17acf1c364bf10a56a05b136b"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/annotation/PDFAnnotation.js",
+        "sha256": "16644014168908c3cb7746e002bc4296e519918e4eb7e106577f3fdc8e3035a3"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/annotation/PDFWidgetAnnotation.js",
+        "sha256": "ef5aca7220462b5669fae331db7704a7543930fecf060dd6a42228a7a9b6d364"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/annotation/flags.js",
+        "sha256": "bb800f6e9f58268d7dc5c0b7f1fdeced71e0ddb0f485b4327b1eff5cfa9be7bf"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/annotation/index.js",
+        "sha256": "28b55325926e416c5e2c79716170cb44f80d4a112125b2b7c68f514aed2145c8"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/document/PDFCrossRefSection.js",
+        "sha256": "da3d2406e3aeaa088a3359730a2ff4ed5bfb35addd5330e519b07d68d500eb81"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/document/PDFHeader.js",
+        "sha256": "55b8be27c11658d3ea7b4808a9b9c96ad90e9098d96e40c3cdbec56c85a606ba"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/document/PDFTrailer.js",
+        "sha256": "bb124f56bdca444c693edce4518307bbb3cde76eace2ba6d5696ef90ae26f589"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/document/PDFTrailerDict.js",
+        "sha256": "13f3a15cd9d3684b4838f4c6a70aebd16f40fa2283a024287d42da7c34f93cc2"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/embedders/CMap.js",
+        "sha256": "b5de2cea8ae1bef88721cc0846313b53c2c1daa0ce08aef58f10a5810f83bfc3"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/embedders/CustomFontEmbedder.js",
+        "sha256": "ed494b022b9aee88033352b4116040b31335b45910d04e97324ed85953a98fcb"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/embedders/CustomFontSubsetEmbedder.js",
+        "sha256": "8037be2aa1fb3fa73a1c791fc84878d5d93bc216334da7dd8b7eb8e04a95e711"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/embedders/FileEmbedder.js",
+        "sha256": "43ec1c228a67e63fc1ad221f0f5f250d895197ee923699f62c2cd6bfc2776e6f"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/embedders/FontFlags.js",
+        "sha256": "76e53eeb50a79d0bebb612c690157303e4eed24b79f0eb46170395d78030f706"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/embedders/JavaScriptEmbedder.js",
+        "sha256": "7285d9efa1911731dd9a76c8195f3168acb14084c3aef92423d6d4834d9c0f63"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/embedders/JpegEmbedder.js",
+        "sha256": "def2bfb476cb31d00b3607fbd43c04d91108c60724d5c385f8fcd7659166ee62"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/embedders/PDFPageEmbedder.js",
+        "sha256": "a1844c34c1401ab17b52aa780a6a40205599aaa33c7b720a75d283e3fc3e479d"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/embedders/PngEmbedder.js",
+        "sha256": "2a65b6333685f148b05d441ee4e2a74dc4ec2bb6e2516e1c3df844c8c7e708e6"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/embedders/StandardFontEmbedder.js",
+        "sha256": "a7660ff811c4827ae8e04b9bc710d7c15b94502cf63f92fdbe245f4dc89f4fd4"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/errors.js",
+        "sha256": "096b867f5f86b1821d40904e3e6c5ffd2d12fe49ece83eb75c068aab9dd9e8bd"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/index.js",
+        "sha256": "c267565be3217bfb0bf1d26f682388542b379724c608a361ceb0150165c08c32"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/interactive/ViewerPreferences.js",
+        "sha256": "65700807101219f3b5f66a9940c46180afa24cf044d837d12dad4283ca309453"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFArray.js",
+        "sha256": "decac44bf9b3ce79fd6e1552111810184e8bad01eb7f5718449d0a84e5fe338d"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFBool.js",
+        "sha256": "c2523ef82c0631bbe240156cb4e12324c8bbf47ba19266b7c6ff679933b74cce"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFDict.js",
+        "sha256": "8ea18438af0c3e2391d81d04a7c80a761247d537c7ea76fb8018b5138d08ac6b"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFHexString.js",
+        "sha256": "94330c8dc522121ec7e700c0575a4a77c681df6b21b8bcd0021e20abbbe8d1ea"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFInvalidObject.js",
+        "sha256": "63d5bc37c2585a17179a595fb347d6e22f5bb101306498ee30ee486f29d87eb2"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFName.js",
+        "sha256": "6b60a2234958203c704e1a308781fcd6af08919d39946651e1d111db5a87d0f4"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFNull.js",
+        "sha256": "13fc14aabaa6d8ae5fe0d69205fa6a9d4fef75f8accb2bf563838634f61d6c74"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFNumber.js",
+        "sha256": "dbff3cbfbc4bd49563928dfef6b485aac1985d5a4981f5f0e18c3f581de4356b"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFObject.js",
+        "sha256": "f829f9546edf2fe24cf6bcbdc27c54592e8f379dfc30c2d283e802f530b039fe"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFRawStream.js",
+        "sha256": "c99e16e69bb9367fb1d8287c9797dd837d1f27591759536454f5c6362d9c12de"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFRef.js",
+        "sha256": "5f0ed72ed2e37b9d96d64b9b7869791711fe2f031a9a087686242b7c412f682f"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFStream.js",
+        "sha256": "b53902697870a0bf3710f86e98bb9baabd1a6e572f0e4c5d68acb683b26d5120"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/objects/PDFString.js",
+        "sha256": "ca9264d0d57f4900485e43aef7876ef4fe8cd3ad58a3b0e838e7aa3b2d394292"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/operators/PDFOperator.js",
+        "sha256": "374b945c9e386ba7631192c69a801ee539ce95a6e3e04c56c8ef971d29d4be33"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/operators/PDFOperatorNames.js",
+        "sha256": "bad836acd82ac8a0588397057e4784cbf17d3488dd97bd1b6a46b799b465bb0c"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/parser/BaseParser.js",
+        "sha256": "0a2ec79996a8549978eb28fe636897fc942870eec7a9ec2757da417ae6b2458d"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/parser/ByteStream.js",
+        "sha256": "7f0214c5e0597da4cf6d7f8aca6eeb78ac505f531b6304dea7d807cfb0d8b582"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/parser/PDFObjectParser.js",
+        "sha256": "e113a887611dc37a276e01df6d4b459cfd3c27b281afc2f9cfed79dac6055b15"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/parser/PDFObjectStreamParser.js",
+        "sha256": "08793bf0e6e44d40cc0c07b82c81e7d7adeec5a113ea483bc1582ffb9f9ef242"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/parser/PDFParser.js",
+        "sha256": "9b5f5cca51c6ed6456c2743229fee2961a5108585073d4779bf75de137feba88"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/parser/PDFXRefStreamParser.js",
+        "sha256": "da4193954e502cf67d3c82adf311714453ef66f73775c4a5ceeef225c5d3b9ba"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/streams/Ascii85Stream.js",
+        "sha256": "48d4f773e99c18732798f591b2eddde99d799f44bb4f25f3b69acc15349f9eca"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/streams/AsciiHexStream.js",
+        "sha256": "d1dffdf6c01d776abd2e7cc169f7b95757b41e50cf9f3ed7003eb115c0cc2cc1"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/streams/DecodeStream.js",
+        "sha256": "8fc3de152661a751f94fb060146049a99b11bad9b86ac158650cffe611b989a9"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/streams/FlateStream.js",
+        "sha256": "be168ba9842de2af1b42e8216f6943968a034bc7b023800837476e7bd7722455"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/streams/LZWStream.js",
+        "sha256": "a4fe561fdad957eeb6806a31841ce474d4d4bae41f34a32af414a444d500461e"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/streams/RunLengthStream.js",
+        "sha256": "cb69105deb0a34a689f364dece0606b699afd36d52ec5d0ea6edf7808f8650c9"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/streams/Stream.js",
+        "sha256": "e36d4286007e84967f1a5b5c8ac29e4d54454726c024b435221a2a3742609074"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/streams/decode.js",
+        "sha256": "390f9f113ff018b1d02204220f6241546c62aa9c6eecfdf274054da55d8e43ed"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/structures/PDFCatalog.js",
+        "sha256": "355c97d4a087fa402d27b3fbd6cb25d85d8411333bdf7694d6b8d7f80b106b3a"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/structures/PDFContentStream.js",
+        "sha256": "173e8362691931c38a4d0fff99e11fec85bd2c45af8ad248bfcac42c022e3ea0"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/structures/PDFCrossRefStream.js",
+        "sha256": "b8902e4880aca80ce70df2f6f73c6c0474593ececd7bdb996f73107efc4825d9"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/structures/PDFFlateStream.js",
+        "sha256": "b70485322f065b03e8609730f594ff59b6c84dc885dcdeb175c31a547c3c4150"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/structures/PDFObjectStream.js",
+        "sha256": "ab733b167e1de23d91295ea05bbe03bff3cb946bd546c288a8fd1a2dd3f95c9b"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/structures/PDFPageLeaf.js",
+        "sha256": "42c16b98b7c5cc4e2ceab0542e07ae530853cc5699261c17ee3f9a338f95825e"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/structures/PDFPageTree.js",
+        "sha256": "b1af51c258c3b5bd24ee0ecb0cfa74786a96ac6a96929c83291c766bf89d5bf8"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/syntax/CharCodes.js",
+        "sha256": "a844a104ce2eb1b5558b1bc5a3283bff3b7f1cadbc01c74bee9f9fc1ef547ec0"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/syntax/Delimiters.js",
+        "sha256": "7e642e7cd72b024727064945ffa1cd75122189b66a413a3f511fa932627ccbdb"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/syntax/Irregular.js",
+        "sha256": "c8a41316603bb743b4b644b1904de120fd41ec10e56e393d43ac4636826dbf50"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/syntax/Keywords.js",
+        "sha256": "cceb9a308e4662088a22ca742b908b215cff7478579bee7125e5b9d4072a115d"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/syntax/Numeric.js",
+        "sha256": "2f49fcc210e97dd83dfdaed21a4c829e9a2fbe550810c92e9853f04180729bae"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/syntax/Whitespace.js",
+        "sha256": "66faffc41767b33dea4d24f65e29bc70b8b9da00873aa5f705da250b69155f09"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/writers/PDFStreamWriter.js",
+        "sha256": "51f5ecb76baaf5d065dfccbbec42bb86c5f7e8e1d2fab832e2d4ef28aed96b41"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/core/writers/PDFWriter.js",
+        "sha256": "95c5c3017c4c2040c379a714c31446950b0c8f8164ab03b585711f87be4d625d"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/index.js",
+        "sha256": "e327972509665060070671770c1abb59e22a8569bd852e514d5eaba08a3070c1"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/types/index.js",
+        "sha256": "8e31da47ca26587b68b4b00e797b2e1a4c4bdce3cdfd357304970e7f04598f14"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/Cache.js",
+        "sha256": "fe587bac17092eb88fef121e3b946af920633187a40cbd8c4fa5247590319f5d"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/arrays.js",
+        "sha256": "dba854770bdaefaa61d691d7a706a26da450d076f219efbb3538f28be90670c8"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/async.js",
+        "sha256": "4bb3381af3bf28ffea28b0fdb2f618565ee5f06e618fc4509e5ce18cdd9e9543"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/base64.js",
+        "sha256": "5ac09ebb79669e0c7eadc5db5d6e2159cf7f7204ae55a1c5ac85f07a3ff06d5c"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/errors.js",
+        "sha256": "3d1498df58095fbc8157cdbcd4339c9c2eaf8cbe7a6e9357134936730b2e6100"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/index.js",
+        "sha256": "682e2234b01c6639dece53f093c4ad845cc36d438e3db4773499499989d0dee0"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/numbers.js",
+        "sha256": "16bf6d0735442426bb9664546da5fd1f3d2bccc9ac28d78356fed5c16bf8c088"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/objects.js",
+        "sha256": "2487d2e838b909e6c1f1fc963292d80eeed842ebdaa556eebc43a5716e8a40bd"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/pdfDocEncoding.js",
+        "sha256": "6fbad2ce2dc71513b9179e3ff2a19e34fca8b5d6efb0fb42f04e613a6658a25d"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/png.js",
+        "sha256": "9e4d180938e1be9ee3714f648f14069c4551a2f35a4f404f8c55add106ea8282"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/rng.js",
+        "sha256": "5c8039eb2df1bf93272344de4915fbbd70b63abe40657aa4fcdd72f324d479b9"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/strings.js",
+        "sha256": "9d0fcc66d581e56b5c43671b4bc29996b06af756b1249b9dfde6b619f3073ec7"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/unicode.js",
+        "sha256": "7ccbaef2559df964a81fc8e94389dd967652a38cb35b3db1572c528fff1a9bbe"
+      },
+      {
+        "file": "node_modules/pdf-lib/es/utils/validators.js",
+        "sha256": "0443243cc9ff7c0b4e483683160604275a2f0956860e1b111ec8866cd0780b59"
+      },
+      {
+        "file": "node_modules/tslib/tslib.es6.js",
+        "sha256": "cd10f47b56da85cf5d1b7fa03f973b1f011bfe975e2a82a18ef7abe844491b12"
+      }
+    ],
+    "upstreamSources": []
   },
   {
-    "name": "@pdf-lib/fontkit",
-    "version": "1.1.1",
     "file": "fontkit.min.js",
-    "sha256": "d8df561b9fba98e24f2e5130e40948809281bbbc55a20c412359f1a0a5eb35a6",
-    "source": "https://www.npmjs.com/package/@pdf-lib/fontkit/v/1.1.1"
+    "license": "Apache-2.0 AND ICU AND MIT AND MIT-Modern-Variant AND Unicode-3.0 AND Zlib",
+    "sha256": "4f29982a61f895d8749584957a4970a31c2d6045aa1889a6a3d398d05eafa67b",
+    "components": [
+      "@swc/helpers",
+      "base64-js",
+      "brotli",
+      "clone",
+      "dfa",
+      "fast-deep-equal",
+      "fontkit",
+      "restructure",
+      "tiny-inflate",
+      "unicode-properties",
+      "unicode-trie"
+    ],
+    "transformation": "esbuild 0.27.2; browser IIFE, ES2022, minified, template literals lowered; module dependencies resolved by package-lock.json",
+    "inputs": [
+      {
+        "file": "node_modules/@swc/helpers/esm/_define_property.js",
+        "sha256": "8a1b51b07d0f45dcebfb93d1010f0b824ffea124cefa84efc3a15c1479dc6a93"
+      },
+      {
+        "file": "node_modules/@swc/helpers/esm/_ts_decorate.js",
+        "sha256": "f65a7921188153cdcd28e8e8f6bbf7d80a17672ec0d1bf4e1c663258d0d3e06a"
+      },
+      {
+        "file": "node_modules/base64-js/index.js",
+        "sha256": "829eadd8a1a441d25be0cb93b00e16a0d0c20fd294db95d8f2ed87e6954b7182"
+      },
+      {
+        "file": "node_modules/brotli/dec/bit_reader.js",
+        "sha256": "1c7488ebdbcb2dba8a61965f5458452fe8cac38c06c3db0cc5184408a5aacf77"
+      },
+      {
+        "file": "node_modules/brotli/dec/context.js",
+        "sha256": "5cd72c7ce643693ff902cd9c1ada003b45f70b4daec1bfb1a6a4a842efca811e"
+      },
+      {
+        "file": "node_modules/brotli/dec/decode.js",
+        "sha256": "f66d1fd1ea9e54c843b7f5f4bc02cf028f28fed69404f279f86869b097dace5e"
+      },
+      {
+        "file": "node_modules/brotli/dec/dictionary-browser.js",
+        "sha256": "97ed5f277433f6888753ee5ed6c7a091ac66b68a7d09088f6fa4d1960dedf7fc"
+      },
+      {
+        "file": "node_modules/brotli/dec/dictionary.bin.js",
+        "sha256": "ac06c0a4b369ac16cb604b3dbacf0d5c739579e9324fffbb4388a7478a03c06c"
+      },
+      {
+        "file": "node_modules/brotli/dec/dictionary.js",
+        "sha256": "f7bd7462acad204047edc609009dfeb28239f14fe6f06ca42661f1d751382946"
+      },
+      {
+        "file": "node_modules/brotli/dec/huffman.js",
+        "sha256": "69cb67902c20896c89ae679d7c71b1f2274b34c51d4b235865396187f6d7e572"
+      },
+      {
+        "file": "node_modules/brotli/dec/prefix.js",
+        "sha256": "e65fb2183d6fc1058020ba55939ea08334d39ae33bf4832d952d9acab5db2d8a"
+      },
+      {
+        "file": "node_modules/brotli/dec/streams.js",
+        "sha256": "90e23fca221adbfafd4cda38934920648781f4bb65d993fd6187fb7b270513ea"
+      },
+      {
+        "file": "node_modules/brotli/dec/transform.js",
+        "sha256": "56c0ebea0ce70b4d7afa7225eca2e5c9e0046dbdc9a4d6b568c5d5f4b47f170b"
+      },
+      {
+        "file": "node_modules/brotli/decompress.js",
+        "sha256": "a8aa73fda6d64d69ddc097d75b309322c190d1c733a2d4321c053b79c4a9cc9b"
+      },
+      {
+        "file": "node_modules/clone/clone.js",
+        "sha256": "438bf6f1450e15555659cd67e6a63c25f04539ef73cdca98f736a7363ec017e7"
+      },
+      {
+        "file": "node_modules/dfa/index.js",
+        "sha256": "1781af74f714561763b2f405b6764d4141876acc167fb0c0aa7160374f97f5ab"
+      },
+      {
+        "file": "node_modules/fast-deep-equal/index.js",
+        "sha256": "eb469e206280321a3878f2335ec98aa2104a155079d8ed83a23029098dccd215"
+      },
+      {
+        "file": "node_modules/fontkit/dist/browser-module.mjs",
+        "sha256": "f2bcd6bda6be2032d14f0256bef9a90d4c5a0eed6fb569d2216ff0710a688315"
+      },
+      {
+        "file": "node_modules/restructure/index.js",
+        "sha256": "5bb1d7925af6c38233057df9a02925e5109bd956908cf8f17eb5fd9ec43c1a3a"
+      },
+      {
+        "file": "node_modules/restructure/src/Array.js",
+        "sha256": "75359c9a58ef3da4835738d44dc5112a3c6c5e6e3e921ed9eceb80d8071ce4fe"
+      },
+      {
+        "file": "node_modules/restructure/src/Base.js",
+        "sha256": "9078b6bfe12f9683b9b870c0aa2e6256b016162141dbdc2d7da8a821c563f9ca"
+      },
+      {
+        "file": "node_modules/restructure/src/Bitfield.js",
+        "sha256": "62476af83511401e91d56a54514e563009d33169e360b44db7c4b43607d9243a"
+      },
+      {
+        "file": "node_modules/restructure/src/Boolean.js",
+        "sha256": "d3c05f25d22d9d9575509468d15d068519eeba2a9da38de00ef32be22fae94be"
+      },
+      {
+        "file": "node_modules/restructure/src/Buffer.js",
+        "sha256": "b615b4a3afddde7dc3188cd1b7ec4603dbcd3ea5df604406cfb13e658d492a3b"
+      },
+      {
+        "file": "node_modules/restructure/src/DecodeStream.js",
+        "sha256": "db7375e0355e4fe7d2e5e2c1847c5008f920ad923812d04f92f2fdb630737fae"
+      },
+      {
+        "file": "node_modules/restructure/src/EncodeStream.js",
+        "sha256": "dc26be38cecc46ef2f72c2212aa68fb32d56a2c3fd7e743232d3c41aaef8d2f6"
+      },
+      {
+        "file": "node_modules/restructure/src/Enum.js",
+        "sha256": "5da405880796277d87a0d14ccda25cdb25f8400c4cb54cbf62406186b44d4537"
+      },
+      {
+        "file": "node_modules/restructure/src/LazyArray.js",
+        "sha256": "4956bfd5eba201bbd88a85218cfbeb26d1d82d1a32354ff6ac86e67388773010"
+      },
+      {
+        "file": "node_modules/restructure/src/Number.js",
+        "sha256": "b7ed7a239bf61f19a400274dbed572c2d0d3605b02cca66e704ee1d4d328bcd4"
+      },
+      {
+        "file": "node_modules/restructure/src/Optional.js",
+        "sha256": "be65364119f2afb12d7f314922733d58b29b874e94db3b4e784a18f74d8ed71a"
+      },
+      {
+        "file": "node_modules/restructure/src/Pointer.js",
+        "sha256": "4dbe247fae66adf3656e79d616d11e972382411070410f0f4f094b60cdc9d676"
+      },
+      {
+        "file": "node_modules/restructure/src/Reserved.js",
+        "sha256": "8e4a860ab61154ac3311edff32ed7d67d0f0803f6727906e0c0360696a6d8f87"
+      },
+      {
+        "file": "node_modules/restructure/src/String.js",
+        "sha256": "5582ad7e7d1cb02a9174d9ba99771fbcf171fc643133c40a2a0ca5ec1e4f4297"
+      },
+      {
+        "file": "node_modules/restructure/src/Struct.js",
+        "sha256": "364117e34a8dad0c596eb7f1f7d82bb745d1cc819b9f625c6d77c442a357f57f"
+      },
+      {
+        "file": "node_modules/restructure/src/VersionedStruct.js",
+        "sha256": "6b3a2cb2aaac605baf9946c407e619db7b209e9b08333264d780b905f2561166"
+      },
+      {
+        "file": "node_modules/restructure/src/utils.js",
+        "sha256": "08097b546226a78ea66ca6f9df9653d1d84111972443f57c1e344f2c0a1631a7"
+      },
+      {
+        "file": "node_modules/tiny-inflate/index.js",
+        "sha256": "203ccaa89e30ec4d6f9467a91758b0f55597424a817ea2107510bbadaab1b90d"
+      },
+      {
+        "file": "node_modules/unicode-properties/dist/module.mjs",
+        "sha256": "8dfea433ad53c406cead875b11fcb5ed6966677d550c4dcb91fac723f539ec64"
+      },
+      {
+        "file": "node_modules/unicode-trie/index.js",
+        "sha256": "f91bee244cdd4622152ab582210b7586f1552e12c3b53d2c7d4240af4f161e99"
+      },
+      {
+        "file": "node_modules/unicode-trie/swap.js",
+        "sha256": "396e7304db6c698496668e7e872a6a68e5ce4bcaeef3c8af818dedb6bb4bb76c"
+      }
+    ],
+    "upstreamSources": [
+      {
+        "file": "node_modules/fontkit/dist/browser-module.mjs.map",
+        "sha256": "312af373c0db0d3c36e425b3b791e7e7cf23ac4b6d1fb58725f16cfa00e574b3",
+        "sources": [
+          {
+            "file": "src/index.js",
+            "sha256": "34d8a2c48992c3118db6f9e21cb65a5cdcbd5660073c2aa701dc55271efc9b65"
+          },
+          {
+            "file": "src/base.js",
+            "sha256": "219e665171599d5b82930e27d08c048236122d7116e22f69213b9d74f587ce9d"
+          },
+          {
+            "file": "src/TTFFont.js",
+            "sha256": "e00c15435b659300450603439eb9fef428f6c9a999a8243e3b19e0065bcb7326"
+          },
+          {
+            "file": "src/decorators.js",
+            "sha256": "2b2b730786563629aa319ba7e3a5fbc1b2f57788629c9215a2c4f353a5a8a1d2"
+          },
+          {
+            "file": "src/tables/directory.js",
+            "sha256": "0801f3515bd9b3dde529ae689bf4f54cdfeeefb6de24075c810cccf68129d007"
+          },
+          {
+            "file": "src/tables/index.js",
+            "sha256": "a029c0cbb9756022cc406568105dccca972315deb2cc0cdf9acd751ecdc95efc"
+          },
+          {
+            "file": "src/tables/cmap.js",
+            "sha256": "f36b41fefb8c3713e4cbc27c8322ae78ac6b54d2cfaa303b10ce207b0a184a36"
+          },
+          {
+            "file": "src/tables/head.js",
+            "sha256": "fb0b3669ac49769ac25c372c663f45f8b3a9239ab449120b8dc1862b0e5a048a"
+          },
+          {
+            "file": "src/tables/hhea.js",
+            "sha256": "18c9e6979cef510e18f4092661aae6db9c549049b28c0bfca27433e8e0c8ac2e"
+          },
+          {
+            "file": "src/tables/hmtx.js",
+            "sha256": "c379dac2401ac188a9eec469523dd2dd2539758bca87b8a33ee5e0ed844e54ff"
+          },
+          {
+            "file": "src/tables/maxp.js",
+            "sha256": "f3cdb385ec2756f32fd0e425927e378d4e892099372ea6eba0caa8a2fed1b5a6"
+          },
+          {
+            "file": "src/tables/name.js",
+            "sha256": "09ecfc5ff3145925d351f6e5efedfa096f20917c8314d361ac2a985263de1f0a"
+          },
+          {
+            "file": "src/encodings.js",
+            "sha256": "2cecef96738e825e33d02f4376840d24a4868960fd5a8c2a56137201d6042624"
+          },
+          {
+            "file": "src/tables/OS2.js",
+            "sha256": "ef68bc11d8db0bc46954a2af0baeb604c944bd5a14fa8a200fd243ced1a396be"
+          },
+          {
+            "file": "src/tables/post.js",
+            "sha256": "8ae6f75da5dc32ae645eb8cec72dc289d7bde92c3e9364bc464e113e6bfd52f0"
+          },
+          {
+            "file": "src/tables/cvt.js",
+            "sha256": "6bba26f5429252669df49b54384741005d8b3cd6bec5262d9d487ddce34342c4"
+          },
+          {
+            "file": "src/tables/fpgm.js",
+            "sha256": "f206c67095186be161a203b5961935e65811b397d9353fe82ecadb42c633d736"
+          },
+          {
+            "file": "src/tables/loca.js",
+            "sha256": "2c2dee624d2023fb0b4ec3b65d9eaa66a97a06b0113f38f0bd2fa6d105df910a"
+          },
+          {
+            "file": "src/tables/prep.js",
+            "sha256": "edb6fadb25611a1a304cbc9ecf11f75a8401d36cd2d528855476dad3f250cfc0"
+          },
+          {
+            "file": "src/tables/glyf.js",
+            "sha256": "6a360327c086c36f1b5d735e1fb5d3e7c424e0bd4a91667a799640fba58a76a9"
+          },
+          {
+            "file": "src/cff/CFFFont.js",
+            "sha256": "4a9a839f5d192cff975faeea9076fcb425857fad90c957b373a24919bb988fcc"
+          },
+          {
+            "file": "src/cff/CFFIndex.js",
+            "sha256": "1e603ae80584a7a5f999790f5a20dfb8d7464597b182c7748e84cd8817c7c8b2"
+          },
+          {
+            "file": "src/cff/CFFTop.js",
+            "sha256": "e14254df045c03443c3aae23277f6722972e951ede1b42ecf6117501e6027e51"
+          },
+          {
+            "file": "src/cff/CFFDict.js",
+            "sha256": "8c44efa1a9c160bd63dea8cf6c2d7b98e875957e0909c61ca93411ac28ad67b6"
+          },
+          {
+            "file": "src/cff/CFFOperand.js",
+            "sha256": "e852a68b982f59c3044fa64199245ca0d111c63f5a40d2b8896c5bd7acf4e2fd"
+          },
+          {
+            "file": "src/cff/CFFPointer.js",
+            "sha256": "982da9ab8fc1fc8a5bd0ce9c4badc40af6da30dec4b70ae0da84623bb2d981ad"
+          },
+          {
+            "file": "src/cff/CFFPrivateDict.js",
+            "sha256": "a43aa26fe69ce65b27072ad3dfd4b2e67841423782ef431e310231df54e5b49c"
+          },
+          {
+            "file": "src/cff/CFFStandardStrings.js",
+            "sha256": "bad70982c18928ce6a951d697d9d1a01b698318f7eabf6ff0966066dadfcaa0b"
+          },
+          {
+            "file": "src/cff/CFFEncodings.js",
+            "sha256": "c6bfcbb646c8fc9fd880ebe7303f66a465ab01382aead5716917ec8e1c077200"
+          },
+          {
+            "file": "src/cff/CFFCharsets.js",
+            "sha256": "10d84775bef3ea48aa5c41f9a1f172de3291e724f18b6ed43e8f33ee10893857"
+          },
+          {
+            "file": "src/tables/variations.js",
+            "sha256": "8ea7c8572be40e85eb5d6d2201655bc32c51e2eb5d8cb9eeee65c5aeec167362"
+          },
+          {
+            "file": "src/tables/opentype.js",
+            "sha256": "3fbfc94ebeb529bdc836b8fa3d2608ec8f3a0023637a0da668a34739180c63fd"
+          },
+          {
+            "file": "src/tables/VORG.js",
+            "sha256": "8f2fe28ef22fa65290904b2ea16343f6c1571680efaba07154515e63e16dc1e1"
+          },
+          {
+            "file": "src/tables/EBLC.js",
+            "sha256": "989477d539103b3405861e7138e45513f1d0b79552300c18f6440dd9d6d72efb"
+          },
+          {
+            "file": "src/tables/EBDT.js",
+            "sha256": "41cb7631de8cb3fe75185af813e4e72130d0b05e9c26a340af75856d13bfe186"
+          },
+          {
+            "file": "src/tables/sbix.js",
+            "sha256": "1c73a272d3c3174be794ee9137a156bca5a2d85eda6b8d31ea5ab21490c9a613"
+          },
+          {
+            "file": "src/tables/COLR.js",
+            "sha256": "e3482a201d85a6183dc856e84c73eb331f5c4bb88b8cd6ad20145d857b784f1d"
+          },
+          {
+            "file": "src/tables/CPAL.js",
+            "sha256": "2ea80304e3b033b515df89771bb9e24fa15671b599b50370dcd30680aba98d21"
+          },
+          {
+            "file": "src/tables/BASE.js",
+            "sha256": "da6dd83581f2d6b39c3add7b336e5b25b28d005f1ec2b9b52471fc19d76f4993"
+          },
+          {
+            "file": "src/tables/GDEF.js",
+            "sha256": "4478b5777d937ec9f9b9d71ff613c56b70e4a1c082b2e2aea23e9392449913be"
+          },
+          {
+            "file": "src/tables/GPOS.js",
+            "sha256": "b5d6a9c482ad78c02d0afdace958ee7c60b89d54915bdec499e932a0cba35506"
+          },
+          {
+            "file": "src/tables/GSUB.js",
+            "sha256": "71c8e7454f6fe08d3abefbaeef5d3e73215d0eca29a564e9031f6ef5e4d628ed"
+          },
+          {
+            "file": "src/tables/JSTF.js",
+            "sha256": "6c4deb152c01567fdb27800e28210123c4e6ea6eda3bb951818d92beb85e663d"
+          },
+          {
+            "file": "src/tables/HVAR.js",
+            "sha256": "bf8d6dd1df6cd6b78e3a64363c67c9da93363209b3785e84a89d1fcd541a6f88"
+          },
+          {
+            "file": "src/tables/DSIG.js",
+            "sha256": "2ee406358b15378d5360e094023a2e77c62957aeb1945bab0669fba871030128"
+          },
+          {
+            "file": "src/tables/gasp.js",
+            "sha256": "2b4198d267220bc4a6ee8fa03f679f9f62957e6e95cce409188f807a5bd136c9"
+          },
+          {
+            "file": "src/tables/hdmx.js",
+            "sha256": "c61dadce5b12a8c6ab268c7ba45a2a7fb8076394aac6c092b590f59de772ab4e"
+          },
+          {
+            "file": "src/tables/kern.js",
+            "sha256": "91ac1bdc17c3888ece6093afd3086c3cb186fa4afab4e8787c4b4b99c972da91"
+          },
+          {
+            "file": "src/tables/LTSH.js",
+            "sha256": "d27bbe072874ed30e4af6441e157542e79fa0508c8a5f2b977a4fa2627756117"
+          },
+          {
+            "file": "src/tables/PCLT.js",
+            "sha256": "b1a3d9df9f365ec27dcb8834f0f617b6578795a5bd918951e4e01b99c5f0aa68"
+          },
+          {
+            "file": "src/tables/VDMX.js",
+            "sha256": "6b57f2263d855da8e53298e91ee9940bd9517b43ba8fcccab9e7720815f33f94"
+          },
+          {
+            "file": "src/tables/vhea.js",
+            "sha256": "0c806e9fc941dadfc68e3b2bf1a07ec21d11caf7e1629af210a270f545193671"
+          },
+          {
+            "file": "src/tables/vmtx.js",
+            "sha256": "5227469395c379de4dcb6294627d6d1cbf566e81bf255487ed5053071722d170"
+          },
+          {
+            "file": "src/tables/avar.js",
+            "sha256": "1771fa2ff3a46731dce1de719cf35d6e0e14b0f9541c349a4a865999bbc7113c"
+          },
+          {
+            "file": "src/tables/bsln.js",
+            "sha256": "7cf35923381f019d744d72f25619e9e00696a622395e8bda948f4e0488ad1317"
+          },
+          {
+            "file": "src/tables/aat.js",
+            "sha256": "0745f365032f6eedcb9302a692e8dbe5b4bbd4dfc3fcfc02e77176bbc2738364"
+          },
+          {
+            "file": "src/tables/feat.js",
+            "sha256": "312ae6f96cc27f189d545b279eb62fbd87b27739085f50ddb04960b70c6e8253"
+          },
+          {
+            "file": "src/tables/fvar.js",
+            "sha256": "6ed69eec0e3a82a900d775ff3593221b9b2b1c95c3a16845877561032734b029"
+          },
+          {
+            "file": "src/tables/gvar.js",
+            "sha256": "40014d3eff8a0f72678c2336c73628f631eff85d717fb448f429857ead7d7d85"
+          },
+          {
+            "file": "src/tables/just.js",
+            "sha256": "a2f36cc6809869d59436c7b80f9fc583d801a5e4aff889e335d0fa056377e9ea"
+          },
+          {
+            "file": "src/tables/morx.js",
+            "sha256": "7e56c32ca01fc1f72396ced727e53488b91e2edec3087c613dea39cd0bf0c619"
+          },
+          {
+            "file": "src/tables/opbd.js",
+            "sha256": "dbbb1a10de4f86b832ed51bcd33d126f62c05dc149b646dff822ba41990de009"
+          },
+          {
+            "file": "src/CmapProcessor.js",
+            "sha256": "75f01b15f11012aa0ce41e84f7614fd87c1260653b45ea2dd5273575aabe0b3a"
+          },
+          {
+            "file": "src/utils.js",
+            "sha256": "3924250ad3044efdb5f0d3c07b8061a95b4ffea99b024b66ff4dcf643d824aef"
+          },
+          {
+            "file": "src/layout/LayoutEngine.js",
+            "sha256": "8de72afb9dcedce22737ae4b960fc4501b20ccfbf58b8624b1e4d33d815bf1ed"
+          },
+          {
+            "file": "src/layout/KernProcessor.js",
+            "sha256": "a7c56e18660f3f3cfccd333bf226325b90e7c3de654a04bc9a04e19abda74722"
+          },
+          {
+            "file": "src/layout/UnicodeLayoutEngine.js",
+            "sha256": "95ca056848ad291a4136a8caea051324705ddba03bf8dcdb9c25134e83791c67"
+          },
+          {
+            "file": "src/layout/GlyphRun.js",
+            "sha256": "f3c6eb92e4cefdf17fac78855759ce037d95fc51e3a3c6fb76fe474898d3df3b"
+          },
+          {
+            "file": "src/glyph/BBox.js",
+            "sha256": "8c575077bfcc3658dfbc37daffcf62bad5500ed94357fc6dc54ab18d7a858df1"
+          },
+          {
+            "file": "src/layout/Script.js",
+            "sha256": "9896370aba75d0803e7e0352191f47c46410738e26f14d545b76ff367720221c"
+          },
+          {
+            "file": "src/layout/GlyphPosition.js",
+            "sha256": "7cb294b3b59cf9e6e3db5f0fd4095a82fdd04c5f0c574ed1703896c135cc7dbd"
+          },
+          {
+            "file": "src/aat/AATLayoutEngine.js",
+            "sha256": "3e4f12e6cbfe266d26886518ab4f5b240024afd7bb1117f06b6a426ec56e0b9f"
+          },
+          {
+            "file": "src/aat/AATFeatureMap.js",
+            "sha256": "ce123c0b83e51d12e0383f35a7d8ac1bf1e1e3afdc2c726dd6767afbd8710896"
+          },
+          {
+            "file": "src/aat/AATMorxProcessor.js",
+            "sha256": "fbd2c4d55c7f2b0f72b81d99e7d36fbc5c17db44d60eb84a85180a31ecbe5f9a"
+          },
+          {
+            "file": "src/aat/AATStateMachine.js",
+            "sha256": "dc6189803bbe903457dfb3ecb976eef5779ef21c91ac8a62df0c971d1f8b11bf"
+          },
+          {
+            "file": "src/aat/AATLookupTable.js",
+            "sha256": "484a5b421c0a7f6731265e73edb7243ad5274ddb727b1ca4f7602ec9b4b8d962"
+          },
+          {
+            "file": "src/opentype/OTLayoutEngine.js",
+            "sha256": "0f5a14dc7334ded001395211a5a94dd9ba8f64cf62efffbe16eb9ebc893c3b96"
+          },
+          {
+            "file": "src/opentype/ShapingPlan.js",
+            "sha256": "5ab659b8ad97ae0167a11093ba90d664c6301b1012cad2e51c02e66ffbf45476"
+          },
+          {
+            "file": "src/opentype/shapers/index.js",
+            "sha256": "cebf99e046968f5c8ee36e39ec377ea086bcc000d7dce6e737cabe10069225be"
+          },
+          {
+            "file": "src/opentype/shapers/DefaultShaper.js",
+            "sha256": "4602f63be1ffae0e027da21243a0ae2c797cb7b42e41d9b397b3e67f6219122b"
+          },
+          {
+            "file": "src/opentype/shapers/ArabicShaper.js",
+            "sha256": "68786fa28b8e6f96db4cf486181a08b6be7c755f8c2cd7675777fb022abac8ca"
+          },
+          {
+            "file": "src/opentype/shapers/HangulShaper.js",
+            "sha256": "626bb0e2603ab4b9c77b9eed8230e5a74432de298c4d24f94930e219215bd2c3"
+          },
+          {
+            "file": "src/opentype/GlyphInfo.js",
+            "sha256": "506c714aea33a2f721de03160eee632c77df9301b36c9a4d931a27bb00983b08"
+          },
+          {
+            "file": "src/opentype/OTProcessor.js",
+            "sha256": "2c0d2668b6517e6a6778fe932823488de70d695ab41fc9ccae6d20704de0ee9c"
+          },
+          {
+            "file": "src/opentype/GlyphIterator.js",
+            "sha256": "3f1b528a8fa3ed1a55ef664808f6a4bf2cc9271969ab461697e2b8a338a19b4e"
+          },
+          {
+            "file": "src/opentype/shapers/IndicShaper.js",
+            "sha256": "ad1c7595dc0f39d7b801e2cc9dcd60a7a79b6a6af0df825cb6f2c9aa3b34ea89"
+          },
+          {
+            "file": "src/opentype/shapers/indic.json",
+            "sha256": "903a39c0f59dca5ab4d31d14ca39bacb58786fa373b64d38af82c5749f2e16e2"
+          },
+          {
+            "file": "src/opentype/shapers/use.json",
+            "sha256": "98de30bc007d0e3fb180839e167de030dd579acd40285865d67718d713b2e9b1"
+          },
+          {
+            "file": "src/opentype/shapers/indic-data.js",
+            "sha256": "351cba980192a850eec81f97ef51d4442531689388a4f4123d6bf2ea6846d9c8"
+          },
+          {
+            "file": "src/opentype/shapers/UniversalShaper.js",
+            "sha256": "ad1a2a8e8c8a33b9e24e45a20b5ba95a3f0782b53587d9b3b85bd8d39cba758f"
+          },
+          {
+            "file": "src/opentype/GSUBProcessor.js",
+            "sha256": "11291caf13c2c52abe9e6a80a1700c084c400096a7d04281db55827c04ef1587"
+          },
+          {
+            "file": "src/opentype/GPOSProcessor.js",
+            "sha256": "fac2805a704ade02f42994a3e0fed5de016a47cb2de53c7fb2013229b7546a17"
+          },
+          {
+            "file": "src/glyph/TTFGlyph.js",
+            "sha256": "04debb0316b462eabbace1d1cdb67f839298cd65da18f2770c3e874b380baaa1"
+          },
+          {
+            "file": "src/glyph/Glyph.js",
+            "sha256": "0ac6365118afabb0df055e5726e1cc50b9687ccb5b3fe7033bf6b581e376c237"
+          },
+          {
+            "file": "src/glyph/Path.js",
+            "sha256": "f465c9573862c9857ff86ead0a4f18f7b0fac81b08dab4621064d1db30c160de"
+          },
+          {
+            "file": "src/glyph/StandardNames.js",
+            "sha256": "27a74b26e95f6907d7cc5583df191367bdda6c56d1800ae32092d9534cdb5e8f"
+          },
+          {
+            "file": "src/glyph/CFFGlyph.js",
+            "sha256": "bddb472d4438f6c26d4b04597663f8f48a90a4a1a3b41c1b6c1e90e70c2640b5"
+          },
+          {
+            "file": "src/glyph/SBIXGlyph.js",
+            "sha256": "e8de70be9a09b32969d6dc44bedfadf15cd191af004b134b665bc7de2c42727c"
+          },
+          {
+            "file": "src/glyph/COLRGlyph.js",
+            "sha256": "ed1bcbe5c360a91821c1f6e39d4af59f1ae79e3ccede73d70d4c82d5b90ee49e"
+          },
+          {
+            "file": "src/glyph/GlyphVariationProcessor.js",
+            "sha256": "f380a266a7b2c0a3ce383c68cdd91d65e906a497f166f097ab8f084eb128b85f"
+          },
+          {
+            "file": "src/subset/TTFSubset.js",
+            "sha256": "7fcd8f24c1e7b09a5588a831ddfc13e656fec3751a58916c381860ba12740305"
+          },
+          {
+            "file": "src/subset/Subset.js",
+            "sha256": "64303cb9e9067d62367441e66dfa9cd292f612917625d8ab175141482705b6f0"
+          },
+          {
+            "file": "src/glyph/TTFGlyphEncoder.js",
+            "sha256": "6f81c99a10fb1fea59f866318b839ed9783971d98f7dc4fa40341be766d4e52b"
+          },
+          {
+            "file": "src/subset/CFFSubset.js",
+            "sha256": "cd922643365275b7a9978bf7f0b022a1f778e8b85255c3ffbfa1088b4bf2e6c0"
+          },
+          {
+            "file": "src/WOFFFont.js",
+            "sha256": "bccdd936f3c8738124c309f7c89f48864efac6bda71e30c213093a5ecf6f569d"
+          },
+          {
+            "file": "src/tables/WOFFDirectory.js",
+            "sha256": "b540ee834d4c07ce7996d204d1166b6b884274bdd8a785495ecb329de3ee5631"
+          },
+          {
+            "file": "src/WOFF2Font.js",
+            "sha256": "2cae2ad54ffdd226c10d3b9a8d1ffa186f0008018ea56297efb27326e69953b6"
+          },
+          {
+            "file": "src/glyph/WOFF2Glyph.js",
+            "sha256": "3d652d0110de69f1e19c250cd7cbd4219c6b95c52b96a1e1f6b811be97a85cf4"
+          },
+          {
+            "file": "src/tables/WOFF2Directory.js",
+            "sha256": "137a651dc0cd5833c407273e932ee99ba14ab03664afa1ae13c0f41f6958c37e"
+          },
+          {
+            "file": "src/TrueTypeCollection.js",
+            "sha256": "dbd3d92ba60bad353fbd5d598a71e868946bcb4c273c44dcb94a1554cd908498"
+          },
+          {
+            "file": "src/DFont.js",
+            "sha256": "15b3c97d34c3d6e54d36d99d17e9ee4a6e3f15fd871ed482816e0c8df0ba5e18"
+          }
+        ]
+      },
+      {
+        "file": "node_modules/unicode-properties/dist/module.mjs.map",
+        "sha256": "4d99c2bf2799b2476aa7333edb9ece3c70247e2f2f6a02d3d81466800545d1e1",
+        "sources": [
+          {
+            "file": "index.js",
+            "sha256": "67e6cab3a7360976616c3ea8c4907e2c07a83cdf6e36ac3ef5b95ff74d8ce28d"
+          },
+          {
+            "file": "data.json",
+            "sha256": "d68a7653d61f8995affd7e3c82f704c9ac978ca7b3e0657dbe2ca8346946a9a0"
+          }
+        ]
+      }
+    ]
   },
   {
     "name": "qrcode-generator",
     "version": "1.4.4",
     "file": "qrcode.js",
+    "license": "MIT",
+    "original_file": "qrcode.js",
+    "original_sha256": "18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780",
     "sha256": "18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780",
-    "source": "https://www.npmjs.com/package/qrcode-generator/v/1.4.4"
+    "components": [
+      "qrcode-generator"
+    ],
+    "transformation": "Unmodified npm source"
   },
   {
     "name": "hyphen",
     "version": "1.14.1",
     "file": "hyphen.js",
+    "license": "ISC",
     "original_file": "hyphen.js",
     "original_sha256": "a938ccdb0989f07596cc3301b829398698085c69fcdaa3b43d522daa9149e581",
-    "transformation": "UMD with local CommonJS shim and ES module default export",
     "sha256": "67933115f1a3d5a255b961ebd34d7a09047dde443138bbc460ee9efaf0831225",
-    "source": "https://www.npmjs.com/package/hyphen/v/1.14.1"
+    "components": [
+      "hyphen"
+    ],
+    "transformation": "UMD with local CommonJS shim and ES module default export"
   },
   {
     "name": "hyphen",
     "version": "1.14.1",
     "file": "hyphen-de.js",
+    "license": "ISC AND MIT",
     "original_file": "patterns/de-1996.js",
     "original_sha256": "c62547beb14df4eadfa3ec97bd462ead3b41966f9f5a8ac88df7041e588d8a61",
-    "transformation": "UMD with local CommonJS shim and ES module default export",
     "sha256": "635454b700eb52dd8c5b1fd9a21b842141bfb76aaff08c9040c3d65cc9b2731d",
-    "source": "https://www.npmjs.com/package/hyphen/v/1.14.1"
+    "components": [
+      "hyphen"
+    ],
+    "transformation": "UMD with local CommonJS shim and ES module default export",
+    "supplementaryNotice": "licenses/hyphen-de-1996-upstream.txt"
   },
   {
     "name": "hyphen",
     "version": "1.14.1",
     "file": "hyphen-en.js",
+    "license": "ISC AND FSFAP",
     "original_file": "patterns/en-us.js",
     "original_sha256": "7ca5cda971856b837f0fbcaa38d1e1208f9c5b7f08e7e9b42d4060a51f626511",
-    "transformation": "UMD with local CommonJS shim and ES module default export",
     "sha256": "88e60cba85ef1c163a5c9bf23366387f493183affc58f53bfc2ad4cd65bc695b",
-    "source": "https://www.npmjs.com/package/hyphen/v/1.14.1"
+    "components": [
+      "hyphen"
+    ],
+    "transformation": "UMD with local CommonJS shim and ES module default export",
+    "supplementaryNotice": "licenses/hyphen-en-us-upstream.txt"
   }
 ]

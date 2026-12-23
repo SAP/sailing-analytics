@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  licenses: 'Licence tretjih oseb',
   title: 'Studio za koledarje', eyebrow: 'Jadranje ljubi fotografijo', heading: 'Vaše leto. Vaše jadranje.',
   intro: 'Trinajst fotografij iz galerij dogodkov. Ustvarite svoj koledar.',
   instructions: 'Kliknite fotografijo, da jo zamenjate. Prilagodite izrez, jo premaknite v drug mesec in prenesite koledar, pripravljen za tisk.',

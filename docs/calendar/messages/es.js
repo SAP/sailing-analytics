@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  licenses: 'Licencias de terceros',
   title: 'Estudio de calendarios', eyebrow: 'La vela ama la fotografía', heading: 'Tu año. Tu pasión por la vela.',
   intro: 'Trece fotografías de las galerías de eventos. Crea tu calendario.',
   instructions: 'Haz clic en una fotografía para cambiarla. Ajusta el encuadre, muévela a otro mes y descarga tu calendario listo para imprimir.',

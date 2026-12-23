@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  licenses: '第三方许可证',
   title: '日历工作室', eyebrow: '帆船与摄影的相遇', heading: '你的一年。你的帆船时光。',
   intro: '从赛事图库中精选十三张照片，打造专属日历。',
   instructions: '点击照片即可更换。调整裁剪位置，将照片移到其他月份，然后下载可直接打印的日历。',
