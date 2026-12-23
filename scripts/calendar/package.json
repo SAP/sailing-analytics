@@ -1,0 +1,15 @@
+{
+  "name": "sailing-calendar-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "vendor": "node vendor.mjs",
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "@pdf-lib/fontkit": "1.1.1",
+    "hyphen": "1.14.1",
+    "pdf-lib": "1.17.1",
+    "qrcode-generator": "1.4.4"
+  }
+}

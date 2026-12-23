@@ -1,0 +1,10 @@
+{
+  "source": "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/Variable/TTF/NotoSansCJKjp-VF.ttf",
+  "original_sha256": "240c9b83bf7b386edbae39995ae7e068ed4583f484d92e4a74c34158b5f27b1a",
+  "file": "CalendarMonths.ttf",
+  "sha256": "2317aca1aa44eb8641c840970d549585cc68171510249d7c6ecffce7b4a0f647",
+  "fonttools": "4.61.1",
+  "characters": " 0123456789一二三四五六七八九十月",
+  "license": "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/LICENSE",
+  "transformation": "Subset, instantiate weight 400 and rename to Calendar Months; see scripts/calendar/subset-month-font.py"
+}

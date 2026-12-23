@@ -1,0 +1,53 @@
+[
+  {
+    "name": "pdf-lib",
+    "version": "1.17.1",
+    "file": "pdf-lib.min.js",
+    "sha256": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f",
+    "source": "https://www.npmjs.com/package/pdf-lib/v/1.17.1"
+  },
+  {
+    "name": "@pdf-lib/fontkit",
+    "version": "1.1.1",
+    "file": "fontkit.min.js",
+    "sha256": "d8df561b9fba98e24f2e5130e40948809281bbbc55a20c412359f1a0a5eb35a6",
+    "source": "https://www.npmjs.com/package/@pdf-lib/fontkit/v/1.1.1"
+  },
+  {
+    "name": "qrcode-generator",
+    "version": "1.4.4",
+    "file": "qrcode.js",
+    "sha256": "18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780",
+    "source": "https://www.npmjs.com/package/qrcode-generator/v/1.4.4"
+  },
+  {
+    "name": "hyphen",
+    "version": "1.14.1",
+    "file": "hyphen.js",
+    "original_file": "hyphen.js",
+    "original_sha256": "a938ccdb0989f07596cc3301b829398698085c69fcdaa3b43d522daa9149e581",
+    "transformation": "UMD with local CommonJS shim and ES module default export",
+    "sha256": "67933115f1a3d5a255b961ebd34d7a09047dde443138bbc460ee9efaf0831225",
+    "source": "https://www.npmjs.com/package/hyphen/v/1.14.1"
+  },
+  {
+    "name": "hyphen",
+    "version": "1.14.1",
+    "file": "hyphen-de.js",
+    "original_file": "patterns/de-1996.js",
+    "original_sha256": "c62547beb14df4eadfa3ec97bd462ead3b41966f9f5a8ac88df7041e588d8a61",
+    "transformation": "UMD with local CommonJS shim and ES module default export",
+    "sha256": "635454b700eb52dd8c5b1fd9a21b842141bfb76aaff08c9040c3d65cc9b2731d",
+    "source": "https://www.npmjs.com/package/hyphen/v/1.14.1"
+  },
+  {
+    "name": "hyphen",
+    "version": "1.14.1",
+    "file": "hyphen-en.js",
+    "original_file": "patterns/en-us.js",
+    "original_sha256": "7ca5cda971856b837f0fbcaa38d1e1208f9c5b7f08e7e9b42d4060a51f626511",
+    "transformation": "UMD with local CommonJS shim and ES module default export",
+    "sha256": "88e60cba85ef1c163a5c9bf23366387f493183affc58f53bfc2ad4cd65bc695b",
+    "source": "https://www.npmjs.com/package/hyphen/v/1.14.1"
+  }
+]

@@ -791,6 +791,17 @@
     .footer__bottom-links a { font-size: .8rem; color: rgba(255,255,255,.4); transition: color var(--transition); }
     .footer__bottom-links a:hover { color: var(--white); text-decoration: none; }
 
+    /* ════════════ CALENDAR ════════════ */
+    .calendar-teaser { background: var(--light); }
+    .calendar-teaser__inner { display: flex; align-items: center; flex-wrap: wrap; gap: 48px; }
+    .calendar-teaser__copy { flex: 1 1 300px; }
+    .calendar-teaser__copy .lead { margin: 14px 0 24px; max-width: 540px; }
+    .calendar-teaser__preview { position: relative; flex: 1 1 300px; overflow: hidden; border-radius: var(--radius); box-shadow: var(--shadow-sm); aspect-ratio: 420 / 297; background: var(--blue-dark); }
+    .calendar-teaser__preview > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .calendar-teaser__caption { position: absolute; inset: auto 5% 6%; background: #ffffffe0; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--dark); font-size: clamp(11px, 1.4vw, 16px); }
+    .calendar-teaser__caption img { width: 58px; filter: brightness(0) saturate(100%) invert(44%) sepia(99%) saturate(1244%) hue-rotate(161deg); }
+    .calendar-teaser__caption span { color: var(--blue-dark); font-weight: 700; }
+
     /* ════════════ RESPONSIVE ════════════ */
     @media (max-width: 1024px) {
       .footer__grid { grid-template-columns: 1fr 1fr; gap: 32px; }
@@ -818,6 +829,7 @@
     <div class="nav__links">
       <a href="#solutions">Solutions</a>
       <a href="#reviews">Reviews</a>
+      <a href="#calendar">Calendar</a>
       <a href="#getting-started">Quick Start</a>
       <a href="#docs">Documentation</a>
       <a href="#tech">Technology</a>
@@ -973,6 +985,23 @@
         <div class="solutions__dots" id="sol-dots"></div>
         <button class="solutions__arrow" id="sol-next" onclick="solNav(1)" aria-label="Next">&#8250;</button>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ CALENDAR ═════════════════════════════ -->
+<section class="section calendar-teaser" id="calendar">
+  <div class="container calendar-teaser__inner">
+    <div class="calendar-teaser__copy">
+      <p class="eyebrow">Sailing loves photography</p>
+      <h2>A year on the water.<br>Made by you.</h2>
+      <p class="lead">Choose thirteen photographs from live sailing event galleries. Find your favourite moments, make them fit, and download your own beautiful sailing calendar.</p>
+      <a class="btn btn-primary" href="calendar/" target="_blank" rel="noopener">Create your calendar ↗</a>
+      <p style="font-size:.8rem;color:var(--muted);margin-top:12px;">Opens in a new tab · Free PDF download</p>
+    </div>
+    <div class="calendar-teaser__preview">
+      <img src="https://kieler-woche-2020-media.s3-eu-west-1.amazonaws.com/EUROPE_GER1745_Robert_Zink_KLAHN_24.06.19_28066.jpg" alt="Sailing photograph from the Kieler Woche gallery" loading="lazy" width="840" height="594">
+      <div class="calendar-teaser__caption"><img src="calendar/assets/sap-white.svg" alt="SAP"><strong>Your sailing year</strong><span>01 — 12</span></div>
     </div>
   </div>
 </section>
@@ -1285,6 +1314,7 @@
           <li><a href="#getting-started">Quick Start</a></li>
           <li><a href="#whatsnew">What's New</a></li>
           <li><a href="#reviews">Reviews</a></li>
+          <li><a href="#calendar">Create your calendar</a></li>
           <li><a href="https://www.sapsailing.com/gwt/Home.html" target="_blank" rel="noopener">Application</a></li>
           <li><a href="https://github.com/SAP/sailing-analytics/releases" target="_blank" rel="noopener">Releases</a></li>
         </ul>
