@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Create your own SAP Sailing photo calendar from live event galleries. Pick thirteen photographs, adjust the crops and download a print-ready PDF.">
+  <title>SAP Sailing · Calendar studio</title>
+  <link rel="icon" href="../source/favicon.ico">
+  <link rel="stylesheet" href="calendar.css">
+  <script defer src="vendor/pdf-lib.min.js"></script>
+  <script defer src="vendor/fontkit.min.js"></script>
+  <script defer src="vendor/qrcode.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← SAP Sailing Analytics</a>
+    <label class="studio-language"><span data-i18n="uiLanguage">Studio language</span><select id="ui-language"></select></label>
+    <p class="eyebrow" data-i18n="eyebrow">Sailing loves photography</p>
+    <h1 data-i18n="heading">Your year. Your sailing.</h1>
+    <p class="intro" data-i18n="intro">Thirteen photographs from live event galleries. Make them yours.</p>
+    <p class="instructions" data-i18n="instructions">Click a photograph to replace it. Adjust its crop, move it to another month, then download your print-ready calendar.</p>
+  </header>
+  <main>
+    <form id="settings" class="settings">
+      <label><span data-i18n="year">Year</span><input id="year" type="number" min="1900" max="9999" required></label>
+      <label><span data-i18n="months">Months</span><select id="language"></select></label>
+      <label><span data-i18n="paper">Paper</span><select id="size"><option value="420,297" data-i18n="a3">A3 landscape</option><option value="297,210" data-i18n="a4">A4 landscape</option><option value="594,420" data-i18n="a2">A2 landscape</option></select></label>
+      <label><span data-i18n="opacity">Panel opacity</span><input id="opacity" type="number" min="0.3" max="1" step="0.01" value="0.78" required></label>
+      <details class="advanced"><summary data-i18n="advanced">Selection &amp; print settings</summary><div>
+        <label><span data-i18n="seed">Selection seed</span><input id="seed" type="text" maxlength="80" required></label>
+        <label><span data-i18n="minDpi">Minimum source dpi</span><input id="min-dpi" type="number" min="20" max="600" step="1" value="80" required></label>
+        <label><span data-i18n="maxTP52">Maximum TP52 photos</span><input id="max-tp52" type="number" min="0" max="13" value="1" required></label>
+        <label><span data-i18n="maxDpi">PDF resolution cap</span><select id="max-dpi"><option value="150" data-i18n="dpi150">150 dpi · smaller file</option><option value="200">200 dpi</option><option value="300" selected data-i18n="dpi300">300 dpi · print</option></select></label>
+        <p data-i18n="selectionRules">One photograph per event, up to three per source year and two per event series. Class and environment diversity guide the selection. Resolution limits apply to newly selected photographs.</p>
+      </div></details>
+      <button id="new-selection" type="submit" data-i18n="newSelection">New selection</button>
+      <button id="shuffle" type="button" data-i18n="shuffle" data-i18n-title="shuffleHint" title="Choose a new random seed and selection">Surprise me ↻</button>
+    </form>
+    <div id="local-notice" class="notice" hidden></div>
+    <div class="toolbar">
+      <p id="status" role="status" aria-live="polite">Opening the studio…</p>
+      <button id="export" class="primary" data-i18n="downloadPDF" disabled>Download PDF</button>
+      <button id="save" data-i18n="save" disabled>Save selection</button>
+      <button id="import" data-i18n="load" disabled>Load selection</button>
+      <button id="restore" data-i18n="restore" hidden disabled>Restore saved draft</button>
+      <input id="manifest-file" type="file" accept=".json,application/json" hidden>
+    </div>
+    <details class="sources"><summary id="source-summary">Discovering gallery sources…</summary>
+      <p data-i18n="sourcesInfo">Gallery discovery is live. Photographs stay on their original hosts. A QR code on each month links back to its event.</p>
+      <ul id="source-list"></ul><p id="discovery-warning" class="error" hidden></p>
+      <button id="refresh" data-i18n="refresh" disabled>Refresh live galleries</button>
+    </details>
+    <div id="grid" aria-label="Calendar pages" data-i18n-label="pages"></div>
+    <noscript>This studio needs JavaScript to discover galleries and create your PDF.</noscript>
+  </main>
+  <footer><span data-i18n="footer">Made with SAP Sailing Analytics · Your PDF is generated in your browser.</span><br>
+    <a href="../" data-i18n="about">About SAP Sailing</a> · <a href="README.md" data-i18n="how">How it works</a> · <a href="licenses.html" data-i18n="licenses">Third-party licenses</a>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,448 @@
+[
+  {
+    "name": "@pdf-lib/standard-fonts",
+    "version": "1.0.0",
+    "license": "MIT AND APAFML",
+    "copyright": [
+      "2018 Andrew Dillon",
+      "2015–2018 Christopher Brown",
+      "Adobe Systems Incorporated",
+      "2012 Niklas von Hertzen"
+    ],
+    "source": "https://registry.npmjs.org/@pdf-lib/standard-fonts/-/standard-fonts-1.0.0.tgz",
+    "integrity": "sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==",
+    "notice": "licenses/@pdf-lib-standard-fonts.txt",
+    "noticeInputs": {
+      "version": "1.0.0",
+      "license": "MIT AND APAFML",
+      "copyright": [
+        "2018 Andrew Dillon",
+        "2015–2018 Christopher Brown",
+        "Adobe Systems Incorporated",
+        "2012 Niklas von Hertzen"
+      ],
+      "notices": [
+        "LICENSE.md",
+        "README.md"
+      ],
+      "supplements": [
+        "base64-arraybuffer.txt",
+        "adobe-afm.txt"
+      ]
+    },
+    "notice_sha256": "938f73e5c5449ec3d0972b332db8448f0f23e25522c09c7502ed7c48ff167661"
+  },
+  {
+    "name": "@pdf-lib/upng",
+    "version": "1.0.1",
+    "license": "MIT",
+    "copyright": [
+      "2017 Photopea"
+    ],
+    "source": "https://registry.npmjs.org/@pdf-lib/upng/-/upng-1.0.1.tgz",
+    "integrity": "sha512-dQK2FUMQtowVP00mtIksrlZhdFXQZPC+taih1q4CvPZ5vqdxR/LKBaFg0oAfzd1GlHZXXSPdQfzQnt+ViGvEIQ==",
+    "notice": "licenses/@pdf-lib-upng.txt",
+    "noticeInputs": {
+      "version": "1.0.1",
+      "license": "MIT",
+      "copyright": [
+        "2017 Photopea"
+      ],
+      "notices": [
+        "LICENSE"
+      ]
+    },
+    "notice_sha256": "30837da999be00e04faabf0df842b832b0f634ee79ac6cc727be418aa1649b4f"
+  },
+  {
+    "name": "@swc/helpers",
+    "version": "0.5.24",
+    "license": "Apache-2.0",
+    "copyright": [
+      "The swc project authors"
+    ],
+    "source": "https://registry.npmjs.org/@swc/helpers/-/helpers-0.5.24.tgz",
+    "integrity": "sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==",
+    "notice": "licenses/@swc-helpers.txt",
+    "noticeInputs": {
+      "version": "0.5.24",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The swc project authors"
+      ],
+      "notices": [
+        "LICENSE"
+      ]
+    },
+    "notice_sha256": "a7f2eceece6ef73d44b99936faa7257d3de54929ba8a0f5018971a49486036f8"
+  },
+  {
+    "name": "base64-js",
+    "version": "1.5.1",
+    "license": "MIT",
+    "copyright": [
+      "2014 Jameson Little"
+    ],
+    "source": "https://registry.npmjs.org/base64-js/-/base64-js-1.5.1.tgz",
+    "integrity": "sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==",
+    "notice": "licenses/base64-js.txt",
+    "noticeInputs": {
+      "version": "1.5.1",
+      "license": "MIT",
+      "copyright": [
+        "2014 Jameson Little"
+      ],
+      "notices": [
+        "LICENSE"
+      ]
+    },
+    "notice_sha256": "0679645bdff8309a7c141d92e3529415cefe5abe82723531e614bcb34a4b3901"
+  },
+  {
+    "name": "brotli",
+    "version": "1.3.3",
+    "license": "MIT AND Apache-2.0",
+    "copyright": [
+      "Devon Govett",
+      "2013-2015 Google Inc."
+    ],
+    "source": "https://registry.npmjs.org/brotli/-/brotli-1.3.3.tgz",
+    "integrity": "sha512-oTKjJdShmDuGW94SyyaoQvAjf30dZaHnjJ8uAF+u2/vGJkJbJPJAT1gDiOJP5v1Zb6f9KEyW/1HpuaWIXtGHPg==",
+    "notice": "licenses/brotli.txt",
+    "noticeInputs": {
+      "version": "1.3.3",
+      "license": "MIT AND Apache-2.0",
+      "copyright": [
+        "Devon Govett",
+        "2013-2015 Google Inc."
+      ],
+      "notices": [],
+      "declaredMIT": true,
+      "supplements": [
+        "apache-2.0.txt"
+      ]
+    },
+    "notice_sha256": "09ef0f14dfa1b8af9ce2c4a4b2475eae2e74cb5784c0bd9305ff1fbce55d0792"
+  },
+  {
+    "name": "clone",
+    "version": "2.1.2",
+    "license": "MIT",
+    "copyright": [
+      "2011-2015 Paul Vorbach"
+    ],
+    "source": "https://registry.npmjs.org/clone/-/clone-2.1.2.tgz",
+    "integrity": "sha512-3Pe/CF1Nn94hyhIYpjtiLhdCoEoz0DqQ+988E9gmeEdQZlojxnOb74wctFyuwWQHzqyf9X7C7MG8juUpqBJT8w==",
+    "notice": "licenses/clone.txt",
+    "noticeInputs": {
+      "version": "2.1.2",
+      "license": "MIT",
+      "copyright": [
+        "2011-2015 Paul Vorbach"
+      ],
+      "notices": [
+        "LICENSE"
+      ]
+    },
+    "notice_sha256": "474534c066d87c3d79db439c6b29ab429312b3b441f358d279806018193cd486"
+  },
+  {
+    "name": "dfa",
+    "version": "1.2.0",
+    "license": "MIT",
+    "copyright": [
+      "Devon Govett"
+    ],
+    "source": "https://registry.npmjs.org/dfa/-/dfa-1.2.0.tgz",
+    "integrity": "sha512-ED3jP8saaweFTjeGX8HQPjeC1YYyZs98jGNZx6IiBvxW7JG5v492kamAQB3m2wop07CvU/RQmzcKr6bgcC5D/Q==",
+    "notice": "licenses/dfa.txt",
+    "noticeInputs": {
+      "version": "1.2.0",
+      "license": "MIT",
+      "copyright": [
+        "Devon Govett"
+      ],
+      "notices": [],
+      "declaredMIT": true
+    },
+    "notice_sha256": "be2f9bc591cb0714a0a67e9e11bad2ff65955a31cff4f317e477ea49147c4a4f"
+  },
+  {
+    "name": "fast-deep-equal",
+    "version": "3.1.3",
+    "license": "MIT",
+    "copyright": [
+      "2017 Evgeny Poberezkin"
+    ],
+    "source": "https://registry.npmjs.org/fast-deep-equal/-/fast-deep-equal-3.1.3.tgz",
+    "integrity": "sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==",
+    "notice": "licenses/fast-deep-equal.txt",
+    "noticeInputs": {
+      "version": "3.1.3",
+      "license": "MIT",
+      "copyright": [
+        "2017 Evgeny Poberezkin"
+      ],
+      "notices": [
+        "LICENSE"
+      ]
+    },
+    "notice_sha256": "d97085bb924824218c970529c38c27117a06532997fb8e858d1908d8883458e6"
+  },
+  {
+    "name": "fontkit",
+    "version": "2.0.4",
+    "license": "MIT AND MIT-Modern-Variant AND Unicode-3.0",
+    "copyright": [
+      "2014-present Devon Govett",
+      "2012 Niklas von Hertzen",
+      "Google, Inc.",
+      "Red Hat, Inc.",
+      "Unicode, Inc.",
+      "Apple Computer, Inc."
+    ],
+    "source": "https://registry.npmjs.org/fontkit/-/fontkit-2.0.4.tgz",
+    "integrity": "sha512-syetQadaUEDNdxdugga9CpEYVaQIxOwk7GlwZWWZ19//qW4zE5bknOKeMBDYAASwnpaSHKJITRLMF9m1fp3s6g==",
+    "notice": "licenses/fontkit.txt",
+    "noticeInputs": {
+      "version": "2.0.4",
+      "license": "MIT AND MIT-Modern-Variant AND Unicode-3.0",
+      "copyright": [
+        "2014-present Devon Govett",
+        "2012 Niklas von Hertzen",
+        "Google, Inc.",
+        "Red Hat, Inc.",
+        "Unicode, Inc.",
+        "Apple Computer, Inc."
+      ],
+      "notices": [],
+      "supplements": [
+        "fontkit-upstream.txt",
+        "base64-arraybuffer.txt",
+        "harfbuzz.txt",
+        "unicode.txt",
+        "apple-mappings.txt"
+      ]
+    },
+    "notice_sha256": "3bcc1403ac3b37617497ecf919c39a5b0492f258a873008664cb1950e2b0a20a"
+  },
+  {
+    "name": "hyphen",
+    "version": "1.14.1",
+    "license": "ISC",
+    "copyright": [
+      "2026 Yevhen Tiurin"
+    ],
+    "source": "https://registry.npmjs.org/hyphen/-/hyphen-1.14.1.tgz",
+    "integrity": "sha512-kvL8xYl5QMTh+LwohVN72ciOxC0OEV79IPdJSTwEXok9y9QHebXGdFgrED4sWfiax/ODx++CAMk3hMy4XPJPOw==",
+    "notice": "licenses/hyphen.txt",
+    "noticeInputs": {
+      "version": "1.14.1",
+      "license": "ISC",
+      "copyright": [
+        "2026 Yevhen Tiurin"
+      ],
+      "notices": [
+        "LICENSE"
+      ]
+    },
+    "notice_sha256": "278af808859f13404e322daea3c8ca4221e2a9260ffceea0b860d47385d8a100"
+  },
+  {
+    "name": "pako",
+    "version": "1.0.11",
+    "license": "MIT AND Zlib",
+    "copyright": [
+      "2014-2017 Vitaly Puzrin and Andrei Tuputcyn",
+      "1995-2013 Jean-loup Gailly and Mark Adler"
+    ],
+    "source": "https://registry.npmjs.org/pako/-/pako-1.0.11.tgz",
+    "integrity": "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==",
+    "notice": "licenses/pako.txt",
+    "noticeInputs": {
+      "version": "1.0.11",
+      "license": "MIT AND Zlib",
+      "copyright": [
+        "2014-2017 Vitaly Puzrin and Andrei Tuputcyn",
+        "1995-2013 Jean-loup Gailly and Mark Adler"
+      ],
+      "notices": [
+        "LICENSE",
+        "lib/zlib/README"
+      ]
+    },
+    "notice_sha256": "2b086ea2218f76ce6dd90c9f3d811da7aa16a706221f62d77c980c30180d5a59"
+  },
+  {
+    "name": "pdf-lib",
+    "version": "1.17.1",
+    "license": "MIT",
+    "copyright": [
+      "Andrew Dillon and pdf-lib contributors"
+    ],
+    "source": "https://registry.npmjs.org/pdf-lib/-/pdf-lib-1.17.1.tgz",
+    "integrity": "sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==",
+    "notice": "licenses/pdf-lib.txt",
+    "noticeInputs": {
+      "version": "1.17.1",
+      "license": "MIT",
+      "copyright": [
+        "Andrew Dillon and pdf-lib contributors"
+      ],
+      "notices": [
+        "LICENSE.md"
+      ]
+    },
+    "notice_sha256": "0c7768692d645b35666ff878367442422ae2869317243e47ee22cc89f359137e"
+  },
+  {
+    "name": "qrcode-generator",
+    "version": "1.4.4",
+    "license": "MIT",
+    "copyright": [
+      "2009 Kazuhiko Arase"
+    ],
+    "source": "https://registry.npmjs.org/qrcode-generator/-/qrcode-generator-1.4.4.tgz",
+    "integrity": "sha512-HM7yY8O2ilqhmULxGMpcHSF1EhJJ9yBj8gvDEuZ6M+KGJ0YY2hKpnXvRD+hZPLrDVck3ExIGhmPtSdcjC+guuw==",
+    "notice": "licenses/qrcode-generator.txt",
+    "noticeInputs": {
+      "version": "1.4.4",
+      "license": "MIT",
+      "copyright": [
+        "2009 Kazuhiko Arase"
+      ],
+      "notices": [],
+      "supplements": [
+        "qrcode-upstream.txt"
+      ]
+    },
+    "notice_sha256": "eaac6ff4427c9e804178c0444a830171db992300afe5dd2315385f25180a33de"
+  },
+  {
+    "name": "restructure",
+    "version": "3.0.2",
+    "license": "MIT",
+    "copyright": [
+      "2015-present Devon Govett"
+    ],
+    "source": "https://registry.npmjs.org/restructure/-/restructure-3.0.2.tgz",
+    "integrity": "sha512-gSfoiOEA0VPE6Tukkrr7I0RBdE0s7H1eFCDBk05l1KIQT1UIKNc5JZy6jdyW6eYH3aR3g5b3PuL77rq0hvwtAw==",
+    "notice": "licenses/restructure.txt",
+    "noticeInputs": {
+      "version": "3.0.2",
+      "license": "MIT",
+      "copyright": [
+        "2015-present Devon Govett"
+      ],
+      "notices": [
+        "LICENSE"
+      ]
+    },
+    "notice_sha256": "9de978c6e9149bc507bf01068b2fbc68f1bdf7d3d177ca8b17fa0af9ab8f29d2"
+  },
+  {
+    "name": "tiny-inflate",
+    "version": "1.0.3",
+    "license": "MIT AND Zlib",
+    "copyright": [
+      "2015-present Devon Govett",
+      "2003-2019 Joergen Ibsen"
+    ],
+    "source": "https://registry.npmjs.org/tiny-inflate/-/tiny-inflate-1.0.3.tgz",
+    "integrity": "sha512-pkY1fj1cKHb2seWDy0B16HeWyczlJA9/WW3u3c4z/NiWDsO3DOU5D7nhTLE9CF0yXv/QZFY7sEJmj24dK+Rrqw==",
+    "notice": "licenses/tiny-inflate.txt",
+    "noticeInputs": {
+      "version": "1.0.3",
+      "license": "MIT AND Zlib",
+      "copyright": [
+        "2015-present Devon Govett",
+        "2003-2019 Joergen Ibsen"
+      ],
+      "notices": [
+        "LICENSE",
+        "readme.md"
+      ],
+      "supplements": [
+        "tinf.txt"
+      ]
+    },
+    "notice_sha256": "c848cd3bf5400d74c24e52c9315afcd4d2eb40417fc12246161db41fd526ea01"
+  },
+  {
+    "name": "tslib",
+    "version": "1.14.1",
+    "license": "0BSD",
+    "copyright": [
+      "Microsoft Corporation"
+    ],
+    "source": "https://registry.npmjs.org/tslib/-/tslib-1.14.1.tgz",
+    "integrity": "sha512-Xni35NKzjgMrwevysHTCArtLDpPvye8zV/0E4EyYn43P7/7qvQwPh9BGkHewbMulVntbigmcT7rdX3BNo9wRJg==",
+    "notice": "licenses/tslib.txt",
+    "noticeInputs": {
+      "version": "1.14.1",
+      "license": "0BSD",
+      "copyright": [
+        "Microsoft Corporation"
+      ],
+      "notices": [
+        "LICENSE.txt",
+        "CopyrightNotice.txt"
+      ]
+    },
+    "notice_sha256": "bec17e0836b8a426a1bc7fd541619b4a55669ae7d23583044c50d7898f077930"
+  },
+  {
+    "name": "unicode-properties",
+    "version": "1.4.1",
+    "license": "MIT AND Unicode-3.0",
+    "copyright": [
+      "2018 unicode-properties contributors",
+      "Unicode, Inc."
+    ],
+    "source": "https://registry.npmjs.org/unicode-properties/-/unicode-properties-1.4.1.tgz",
+    "integrity": "sha512-CLjCCLQ6UuMxWnbIylkisbRj31qxHPAurvena/0iwSVbQ2G1VY5/HjV0IRabOEbDHlzZlRdCrD4NhB0JtU40Pg==",
+    "notice": "licenses/unicode-properties.txt",
+    "noticeInputs": {
+      "version": "1.4.1",
+      "license": "MIT AND Unicode-3.0",
+      "copyright": [
+        "2018 unicode-properties contributors",
+        "Unicode, Inc."
+      ],
+      "notices": [
+        "LICENSE"
+      ],
+      "supplements": [
+        "unicode.txt"
+      ]
+    },
+    "notice_sha256": "fe2fedeb63e6341314f59b82797881287ca884da0460b9a7d1b7a730bc57342b"
+  },
+  {
+    "name": "unicode-trie",
+    "version": "2.0.0",
+    "license": "MIT AND ICU",
+    "copyright": [
+      "2018 unicode-trie contributors",
+      "1995-2015 International Business Machines Corporation and others"
+    ],
+    "source": "https://registry.npmjs.org/unicode-trie/-/unicode-trie-2.0.0.tgz",
+    "integrity": "sha512-x7bc76x0bm4prf1VLg79uhAzKw8DVboClSN5VxJuQ+LKDOVEW9CdH+VY7SP+vX7xCYQqzzgQpFqz15zeLvAtZQ==",
+    "notice": "licenses/unicode-trie.txt",
+    "noticeInputs": {
+      "version": "2.0.0",
+      "license": "MIT AND ICU",
+      "copyright": [
+        "2018 unicode-trie contributors",
+        "1995-2015 International Business Machines Corporation and others"
+      ],
+      "notices": [
+        "LICENSE"
+      ],
+      "supplements": [
+        "icu.txt"
+      ]
+    },
+    "notice_sha256": "f28a5ffbd92556799240c379db161caab444b6d4fd92170867ead04629e5fbcc"
+  }
+]

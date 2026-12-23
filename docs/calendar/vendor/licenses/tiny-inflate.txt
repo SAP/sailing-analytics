@@ -1,0 +1,81 @@
+--- tiny-inflate/LICENSE ---
+MIT License
+
+Copyright (c) 2015-present Devon Govett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+--- tiny-inflate/readme.md ---
+# tiny-inflate
+
+This is a port of Joergen Ibsen's [tiny inflate](https://bitbucket.org/jibsen/tinf) to JavaScript.
+Minified it is about 3KB, or 1.3KB gzipped. While being very small, it is also reasonably fast
+(about 30% - 50% slower than [pako](https://github.com/nodeca/pako) on average), and should be
+good enough for many applications. If you need the absolute best performance, however, you'll
+need to use a larger library such as pako that contains additional optimizations.
+
+## Installation
+
+    npm install tiny-inflate
+
+## Example
+
+To use tiny-inflate, you need two things: a buffer of data compressed with deflate,
+and the decompressed size (often stored in a file header) to allocate your output buffer.
+Input and output buffers can be either node `Buffer`s, or `Uint8Array`s.
+
+```javascript
+var inflate = require('tiny-inflate');
+
+var compressedBuffer = new Bufer([ ... ]);
+var decompressedSize = ...;
+var outputBuffer = new Buffer(decompressedSize);
+
+inflate(compressedBuffer, outputBuffer);
+```
+
+## License
+
+MIT
+
+
+--- tinf.txt ---
+The zlib License (Zlib)
+
+Copyright (c) 2003-2019 Joergen Ibsen
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+  1. The origin of this software must not be misrepresented; you must
+     not claim that you wrote the original software. If you use this
+     software in a product, an acknowledgment in the product
+     documentation would be appreciated but is not required.
+
+  2. Altered source versions must be plainly marked as such, and must
+     not be misrepresented as being the original software.
+
+  3. This notice may not be removed or altered from any source
+     distribution.

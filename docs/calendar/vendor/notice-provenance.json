@@ -1,0 +1,136 @@
+[
+  {
+    "file": "licenses/fontkit-upstream.txt",
+    "source": "https://raw.githubusercontent.com/foliojs/fontkit/d65a577ea30bfce9ce84dc8045860b2abbc1968b/LICENSE",
+    "original_sha256": "cf22b8198f0886a8d4626121579114f23141070e1fceab02ab3c1c361e163440",
+    "sha256": "cf22b8198f0886a8d4626121579114f23141070e1fceab02ab3c1c361e163440",
+    "license": "MIT",
+    "copyright": [
+      "2014-present Devon Govett"
+    ]
+  },
+  {
+    "file": "licenses/base64-arraybuffer.txt",
+    "source": "https://raw.githubusercontent.com/niklasvh/base64-arraybuffer/5339d8f0abed59c893e87116a785bf52acdc17aa/LICENSE",
+    "original_sha256": "f3eca6ff762533fa5a77caf954a143e48afa204668cf97dce758c45a9e006be3",
+    "sha256": "f3eca6ff762533fa5a77caf954a143e48afa204668cf97dce758c45a9e006be3",
+    "license": "MIT",
+    "copyright": [
+      "2012 Niklas von Hertzen"
+    ]
+  },
+  {
+    "file": "licenses/harfbuzz.txt",
+    "source": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/1.3.0/COPYING",
+    "original_sha256": "2a886915de4f296cdae5ed67064f86dba01d0c55286d86e8487f2a5caaf40216",
+    "sha256": "ff21bc34bdf6122ecf68f4007c3141ec15b1b9c83242b8331cb5845f4a61b7a9",
+    "license": "MIT-Modern-Variant",
+    "copyright": [
+      "Google, Inc.",
+      "Red Hat, Inc.",
+      "HarfBuzz contributors"
+    ]
+  },
+  {
+    "file": "licenses/unicode.txt",
+    "source": "https://www.unicode.org/license.txt",
+    "original_sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+    "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+    "license": "Unicode-3.0",
+    "copyright": [
+      "1991-2026 Unicode, Inc."
+    ]
+  },
+  {
+    "file": "licenses/tinf.txt",
+    "source": "https://raw.githubusercontent.com/jibsen/tinf/57ffa1f1d5e3dde19011b2127bd26d01689b694b/LICENSE",
+    "original_sha256": "f39b507b81b9ba1edce7fe742bbd68fda4b852063ce7299274ae97991d48814b",
+    "sha256": "f39b507b81b9ba1edce7fe742bbd68fda4b852063ce7299274ae97991d48814b",
+    "license": "Zlib",
+    "copyright": [
+      "2003-2019 Joergen Ibsen"
+    ]
+  },
+  {
+    "file": "licenses/adobe-afm.txt",
+    "source": "https://raw.githubusercontent.com/matplotlib/matplotlib/v3.10.0/lib/matplotlib/mpl-data/fonts/pdfcorefonts/readme.txt",
+    "original_sha256": "311bfca694884d86006fb96de443b0f4359635921b95fc6c161bb94d013b7292",
+    "sha256": "5ab4866929804e6f314d4222dca5991372d212d8a8bd19827985dd7916971b98",
+    "license": "APAFML",
+    "copyright": [
+      "Adobe Systems Incorporated"
+    ],
+    "whitespace_normalized": true
+  },
+  {
+    "file": "licenses/apache-2.0.txt",
+    "source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/Apache-2.0.txt",
+    "original_sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+    "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+    "license": "Apache-2.0",
+    "copyright": [
+      "The Apache Software Foundation"
+    ]
+  },
+  {
+    "file": "licenses/qrcode-upstream.txt",
+    "source": "https://github.com/kazuhikoarase/qrcode-generator/tree/v1.4.4",
+    "sha256": "3a850fa5f08101db6f40676c2786e10bd2cd5fff7b12ffdf1e0c434d4e49d90c",
+    "license": "MIT",
+    "copyright": [
+      "2009 Kazuhiko Arase"
+    ]
+  },
+  {
+    "file": "licenses/hyphen-de-1996-upstream.txt",
+    "source": "See source URLs retained in the notice",
+    "sha256": "ac5d4ebe0cd531b3cdaf4a9f05670b575a6c9c8997c914fa9c4232ee78db371c",
+    "license": "MIT",
+    "copyright": [
+      "2013-2024 Deutschsprachige Trennmustermannschaft"
+    ]
+  },
+  {
+    "file": "licenses/hyphen-en-us-upstream.txt",
+    "source": "See source URLs retained in the notice",
+    "sha256": "8af619540c154eb3029481a71096c79db34dc923427bf94a2e94d528e1ba994a",
+    "license": "FSFAP",
+    "copyright": [
+      "1990, 2004, 2005 Gerard D.C. Kuiken"
+    ]
+  },
+  {
+    "file": "licenses/apple-mappings.txt",
+    "sources": [
+      "https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/CROATIAN.TXT",
+      "https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/GAELIC.TXT",
+      "https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/GREEK.TXT",
+      "https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/ICELAND.TXT",
+      "https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/INUIT.TXT",
+      "https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/ROMANIAN.TXT",
+      "https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/ROMAN.TXT",
+      "https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/CENTEURO.TXT",
+      "https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/TURKISH.TXT"
+    ],
+    "sha256": "63417c6efe186353d6e22093e8e22997252e36ccfceb706fdc44aafa918156b3",
+    "license": "Unicode-3.0",
+    "copyright": [
+      "Apple Computer, Inc.",
+      "Unicode, Inc."
+    ],
+    "whitespace_normalized": true,
+    "original_sha256": "e06f4061f25f550122f49f1dc7309ea456e24f418002fba52f2152e77ad8b882"
+  },
+  {
+    "file": "licenses/icu.txt",
+    "source": "https://raw.githubusercontent.com/unicode-org/icu/release-55-1/icu4c/license.html",
+    "original_sha256": "a4fd81c0bb0aee44d90376562f53c62d17ce252b93190251d172ec837ee5c6c8",
+    "sha256": "74268628b5e78c900b21004ce9621d0cd1a6ebb9d0323f12af33ad752c3c5948",
+    "license": "ICU",
+    "copyright": [
+      "1995-2015 International Business Machines Corporation and others"
+    ],
+    "transformation": "Extract main ICU notice from HTML and append utrie2.h/cpp copyright headers from the same release",
+    "whitespace_normalized": true
+  }
+]
