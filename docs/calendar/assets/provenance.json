@@ -1,0 +1,36 @@
+[
+  {
+    "file": "DejaVuSans-Bold.ttf",
+    "version": "2.37",
+    "source": "https://dejavu-fonts.github.io/",
+    "sha256": "5c1247acef7f2b8522a31742c76d6adcb5569bacc0be7ceaa4dc39dd252ce895",
+    "license": "Bitstream-Vera",
+    "transformation": "Unmodified TrueType font; version 2.37 from embedded font metadata"
+  },
+  {
+    "file": "DejaVuSans.ttf",
+    "version": "2.37",
+    "source": "https://dejavu-fonts.github.io/",
+    "sha256": "ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280",
+    "license": "Bitstream-Vera",
+    "transformation": "Unmodified TrueType font; version 2.37 from embedded font metadata"
+  },
+  {
+    "file": "sap-white.svg",
+    "source": "https://raw.githubusercontent.com/simple-icons/simple-icons/521c96fd04b0ea93034db8715eda5a4de27a58bb/icons/sap.svg",
+    "original_sha256": "79127bd0cdb41e5940ddbe895da58c4fe1fb6a912a7178f4bb4e108fb39c8758",
+    "sha256": "49f34c78f33ca2fef5fd25d7648867be1a2962780cb844656e9c30dfad54de6b",
+    "license": "CC0-1.0",
+    "transformation": "Original viewBox cropped to the mark; fill changed to white"
+  },
+  {
+    "source": "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/Variable/TTF/NotoSansCJKjp-VF.ttf",
+    "original_sha256": "240c9b83bf7b386edbae39995ae7e068ed4583f484d92e4a74c34158b5f27b1a",
+    "file": "CalendarMonths.ttf",
+    "sha256": "2317aca1aa44eb8641c840970d549585cc68171510249d7c6ecffce7b4a0f647",
+    "fonttools": "4.61.1",
+    "characters": " 0123456789\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u6708",
+    "license": "OFL-1.1",
+    "transformation": "Subset, instantiate weight 400 and rename to Calendar Months; see scripts/calendar/subset-month-font.py"
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "language": "de-1996",
+    "licensing_source": "https://raw.githubusercontent.com/hyphenation/tex-hyphen/6d38cfcb04af70a57607bd8f698938755f1b68b3/hyph-utf8/tex/generic/hyph-utf8/patterns/tex/hyph-de-1996.tex",
+    "source_sha256": "374ad1ce3263f8a2791ec070ef9b516c532dae64456f3fb656e617e8ae53a9d3"
+  },
+  {
+    "language": "en-us",
+    "licensing_source": "https://raw.githubusercontent.com/hyphenation/tex-hyphen/6d38cfcb04af70a57607bd8f698938755f1b68b3/hyph-utf8/tex/generic/hyph-utf8/patterns/tex/hyph-en-us.tex",
+    "source_sha256": "f4ffcd96c5cbc886bdad23f95dcae8edc3cd3620eae62f7946eceda97c4e68f8"
+  }
+]
