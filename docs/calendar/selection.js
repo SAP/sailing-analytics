@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { eventURL, seriesKey, sourceURL, SITE } from './sources.js';
 import { LOCALES } from './locales.js';
+import { printSize } from './layout.js';
 import { t } from './i18n.js';
 export function randomGenerator(seed) {
   let state = 2166136261;
@@ -17,7 +18,7 @@ export function effectiveDpi(photo, page = [420, 297]) {
 }
 export function acceptable(photo, settings) {
   const ratio = photo.width / photo.height;
-  return ratio >= 1.2 && ratio <= 2.3 && effectiveDpi(photo, settings.page_mm) >= settings.min_dpi;
+  return ratio >= 1.2 && ratio <= 2.3 && effectiveDpi(photo, printSize(settings)) >= settings.min_dpi;
 }
 function tp52(photo) { return photo.series === 'TP52' || photo.classes.some(name => /tp\s?52/iu.test(name)); }
 export function hashDistance(a, b) {
@@ -40,7 +41,7 @@ function score(photo, others, settings) {
   const count = predicate => others.filter(predicate).length;
   const novelty = photo.classes.length ? photo.classes.reduce((sum, name) => sum + 1 / (1 + others.reduce(
     (total, p) => total + (p.classes.includes(name) ? 1 / p.classes.length : 0), 0)), 0) / photo.classes.length : 0.25;
-  const resolution = photo.width && photo.height ? Math.min(1, effectiveDpi(photo, settings.page_mm) / 200) : 0.3;
+  const resolution = photo.width && photo.height ? Math.min(1, effectiveDpi(photo, printSize(settings)) / 200) : 0.3;
   return 5 * novelty + 2 / (1 + count(p => p.event_year === photo.event_year))
     + 2 / (1 + count(p => p.series === photo.series)) + 2 / (1 + count(p => p.source === photo.source)) + resolution;
 }
@@ -146,12 +147,13 @@ export function portablePhoto(photo) {
 export function validateManifest(value) {
   if (!value || !Array.isArray(value.photos) || value.photos.length !== 13) throw new Error(t('invalidManifest'));
   const settings = { year: Number(value.year), language: value.language || 'en',
-    page_mm: value.page_mm || [420, 297], opacity: value.opacity ?? 0.78, seed: String(value.seed ?? 'imported'),
+    page_mm: value.page_mm || [420, 297], bleed_mm: value.bleed_mm ?? 0, opacity: value.opacity ?? 0.78, seed: String(value.seed ?? 'imported'),
     min_dpi: value.min_dpi ?? 80, max_tp52: value.max_tp52 ?? 1, max_dpi: value.max_dpi ?? 300 };
   if (!Number.isInteger(settings.year) || settings.year < 1900 || settings.year > 9999
       || !Object.hasOwn(LOCALES, settings.language) || !Array.isArray(settings.page_mm) || settings.page_mm.length !== 2
       || !settings.page_mm.every(n => Number.isFinite(n) && n >= 100 && n <= 1000)
       || settings.page_mm[0] <= settings.page_mm[1] || Math.abs(settings.page_mm[0] / settings.page_mm[1] - 420 / 297) > 0.02
+      || !Number.isFinite(settings.bleed_mm) || settings.bleed_mm < 0 || settings.bleed_mm > 10
       || !Number.isFinite(settings.opacity) || settings.opacity < 0.3 || settings.opacity > 1
       || !Number.isFinite(settings.min_dpi) || settings.min_dpi < 20 || settings.min_dpi > 600
       || !Number.isInteger(settings.max_tp52) || settings.max_tp52 < 0 || settings.max_tp52 > 13

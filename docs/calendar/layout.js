@@ -6,6 +6,11 @@ export const MM = 72 / 25.4;
 export const BLUE = '#008fcc';
 export const INK = '#252f37';
 export const PAGE = [420, 297];
+// page_mm is the finished trim size; bleed_mm extends every edge equally.
+// Use the expanded size for photo cropping and resolution, never for scaling text.
+export function printSize(settings) {
+  return settings.page_mm.map(length => length + 2 * (settings.bleed_mm ?? 0));
+}
 export const LAYOUT = (() => {
   const width = 420 * MM, height = 297 * MM, panelHeight = 53, margin = 35;
   const logoWidth = panelHeight * 24 / 11.872, slant = panelHeight * 11.87 / 11.872;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { LAYOUT, MM, scene } from './layout.js';
+import { LAYOUT, MM, printSize, scene } from './layout.js';
 import { t } from './i18n.js';
 let resources;
 const qrCache = new Map();
@@ -50,26 +50,30 @@ export async function createPDF(photos, settings, media, progress) {
   const assets = await loadResources(), { pdf, fonts } = await prepareDocument(assets);
   pdf.setTitle(`SAP Sailing — ${settings.year}`); pdf.setAuthor('SAP Sailing');
   pdf.setSubject(photos.map((photo, i) => `${i + 1}: ${photo.event} — ${photo.credit}`).join(' | '));
-  const width = settings.page_mm[0] * MM, height = settings.page_mm[1] * MM, scale = width / LAYOUT.width;
+  const pageMM = printSize(settings), [width, height] = pageMM.map(length => length * MM);
+  const [trimWidth, trimHeight] = settings.page_mm.map(length => length * MM);
+  const bleed = (settings.bleed_mm ?? 0) * MM, top = height - bleed, scale = trimWidth / LAYOUT.width;
   for (let index = 0; index < photos.length; index++) {
     progress(t('pdfPage', { count: index + 1, total: photos.length }));
     const photo = photos[index], page = pdf.addPage([width, height]);
-    const image = await pdf.embedJpg(await media.jpeg(photo, settings.page_mm, settings.max_dpi));
+    page.setTrimBox(bleed, bleed, trimWidth, trimHeight);
+    page.setBleedBox(/* x */ 0, /* y */ 0, width, height);
+    const image = await pdf.embedJpg(await media.jpeg(photo, pageMM, settings.max_dpi));
     page.drawImage(image, { x: 0, y: 0, width, height });
     for (const op of scene(photo, index, settings, fonts)) {
-      if (op.type === 'rect') page.drawRectangle({ x: op.x * scale, y: height - (op.y + op.height) * scale,
+      if (op.type === 'rect') page.drawRectangle({ x: bleed + op.x * scale, y: top - (op.y + op.height) * scale,
         width: op.width * scale, height: op.height * scale, color: color(op.color), opacity: op.opacity });
-      else if (op.type === 'path') page.drawSvgPath(op.path, { x: 0, y: height, scale, color: color(op.color), opacity: op.opacity });
-      else if (op.type === 'text') page.drawText(op.text, { x: op.x * scale, y: height - op.y * scale,
+      else if (op.type === 'path') page.drawSvgPath(op.path, { x: bleed, y: top, scale, color: color(op.color), opacity: op.opacity });
+      else if (op.type === 'text') page.drawText(op.text, { x: bleed + op.x * scale, y: top - op.y * scale,
         size: op.size * scale, font: fonts[op.font || (op.bold ? 'bold' : 'regular')], color: color(op.color) });
       else if (op.type === 'logo') {
         const logoScale = op.width / 24 * scale;
-        page.drawSvgPath(assets.logo, { x: op.x * scale, y: height - op.y * scale + 6.064 * logoScale,
+        page.drawSvgPath(assets.logo, { x: bleed + op.x * scale, y: top - op.y * scale + 6.064 * logoScale,
           scale: logoScale, color: color('#ffffff'), opacity: op.opacity });
-      } else if (op.type === 'qr') page.drawSvgPath(qrPath(op.url, op.x, op.y, op.size), { x: 0, y: height, scale, color: color('#000000') });
+      } else if (op.type === 'qr') page.drawSvgPath(qrPath(op.url, op.x, op.y, op.size), { x: bleed, y: top, scale, color: color('#000000') });
       else if (op.type === 'link') {
         const link = pdf.context.obj({ Type: 'Annot', Subtype: 'Link',
-          Rect: [op.x * scale, height - (op.y + op.height) * scale, (op.x + op.width) * scale, height - op.y * scale],
+          Rect: [bleed + op.x * scale, top - (op.y + op.height) * scale, bleed + (op.x + op.width) * scale, top - op.y * scale],
           Border: [0, 0, 0], A: { S: 'URI', URI: PDFLib.PDFString.of(op.url) } });
         page.node.addAnnot(pdf.context.register(link));
       }

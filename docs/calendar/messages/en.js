@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: 'Bleed per edge (mm)',
+  bleedHelp: 'Use 0 for no bleed. Photographs extend to the PDF edges; the dashed trim line is preview-only.',
+  printSize: 'PDF: {width} × {height} mm · Finished trim size: {trimWidth} × {trimHeight} mm',
   licenses: 'Third-party licenses',
   title: 'Calendar studio', eyebrow: 'Sailing loves photography', heading: 'Your year. Your sailing.',
   intro: 'Thirteen photographs from live event galleries. Make them yours.',

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: '各辺の塗り足し（mm）',
+  bleedHelp: '0 は塗り足しなしです。写真は PDF の端まで広がります。断裁位置の破線はプレビューにのみ表示されます。',
+  printSize: 'PDF：{width} × {height} mm · 仕上がりサイズ：{trimWidth} × {trimHeight} mm',
   licenses: 'サードパーティーのライセンス',
   title: 'カレンダースタジオ', eyebrow: 'セーリングと写真の出会い', heading: 'あなたの一年。あなたのセーリング。',
   intro: '大会ギャラリーから13枚の写真を選んで、自分だけのカレンダーを。',

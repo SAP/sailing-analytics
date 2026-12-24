@@ -5,13 +5,14 @@ import { MediaStore } from './media.js';
 import { loadResources, createPDF } from './pdf.js';
 import { cardHTML, position } from './view.js';
 import { LOCALES } from './locales.js';
+import { printSize } from './layout.js';
 import { t, getLocale, preferredLocale, setLocale, translatePage } from './i18n.js';
 const $ = id => document.getElementById(id);
 const media = new MediaStore(), errors = new Map(), crops = new Set();
 const DRAFT = 'sap-sailing-calendar-v1';
 const UI_LANGUAGE = 'sap-sailing-calendar-language';
 let selection, galleries, assets, busy = true, savedDraft;
-let settings = { year: new Date().getFullYear() + 1, language: 'en', page_mm: [420, 297], opacity: 0.78,
+let settings = { year: new Date().getFullYear() + 1, language: 'en', page_mm: [420, 297], bleed_mm: 0, opacity: 0.78,
   seed: crypto.randomUUID().slice(0, 12), min_dpi: 80, max_tp52: 1, max_dpi: 300 };
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error', error); }
 function viewState() { return { pending: selection.pending, history: selection.history, errors, crops }; }
@@ -29,6 +30,9 @@ function syncControls() {
   $('ui-language').disabled = busy || pending > 0;
 }
 function draw() {
+  const [width, height] = printSize(settings), format = value => value.toLocaleString(getLocale(), { maximumFractionDigits: 2 });
+  $('print-size').textContent = t('printSize', { width: format(width), height: format(height),
+    trimWidth: format(settings.page_mm[0]), trimHeight: format(settings.page_mm[1]) });
   $('grid').innerHTML = selection ? selection.photos.map((photo, index) => cardHTML(photo, index, settings, assets, viewState())).join('') : '';
   syncControls();
 }
@@ -39,7 +43,7 @@ function drawCard(index) {
 }
 function writeSettings() {
   for (const [id, value] of Object.entries({ year: settings.year, language: settings.language, size: settings.page_mm.join(','),
-    opacity: settings.opacity, seed: settings.seed, 'min-dpi': settings.min_dpi, 'max-tp52': settings.max_tp52, 'max-dpi': settings.max_dpi })) {
+    bleed: settings.bleed_mm, opacity: settings.opacity, seed: settings.seed, 'min-dpi': settings.min_dpi, 'max-tp52': settings.max_tp52, 'max-dpi': settings.max_dpi })) {
     if (id === 'size' && ![...$(id).options].some(option => option.value === value)) {
       $(id).add(new Option(`${settings.page_mm.join(' × ')} mm`, value));
     }
@@ -49,7 +53,7 @@ function writeSettings() {
 function readSettings() {
   if (!$('settings').reportValidity()) throw new Error(t('invalidSettings'));
   settings = { year: Number($('year').value), language: $('language').value, page_mm: $('size').value.split(',').map(Number),
-    opacity: Number($('opacity').value), seed: $('seed').value, min_dpi: Number($('min-dpi').value),
+    bleed_mm: Number($('bleed').value), opacity: Number($('opacity').value), seed: $('seed').value, min_dpi: Number($('min-dpi').value),
     max_tp52: Number($('max-tp52').value), max_dpi: Number($('max-dpi').value) };
   if (selection) selection.settings = settings;
 }
@@ -206,7 +210,7 @@ async function start() {
     try { savedLanguage = localStorage.getItem(UI_LANGUAGE); } catch { /* Storage is optional. */ }
     await setLocale(preferredLocale([new URL(location.href).searchParams.get('locale'), savedLanguage, ...navigator.languages]));
     settings.language = getLocale();
-    $('ui-language').value = getLocale(); translatePage(); writeSettings(); status(t('opening'));
+    $('ui-language').value = getLocale(); translatePage(); writeSettings(); draw(); status(t('opening'));
     try { savedDraft = localStorage.getItem(DRAFT); if (savedDraft) validateManifest(JSON.parse(savedDraft)); }
     catch { savedDraft = undefined; }
     if (['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {

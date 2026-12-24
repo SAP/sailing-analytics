@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: 'Sangrado por borde (mm)',
+  bleedHelp: 'Usa 0 para no añadir sangrado. Las fotos llegan hasta los bordes del PDF; la línea de corte discontinua solo aparece en la vista previa.',
+  printSize: 'PDF: {width} × {height} mm · Tamaño final de corte: {trimWidth} × {trimHeight} mm',
   licenses: 'Licencias de terceros',
   title: 'Estudio de calendarios', eyebrow: 'La vela ama la fotografía', heading: 'Tu año. Tu pasión por la vela.',
   intro: 'Trece fotografías de las galerías de eventos. Crea tu calendario.',
