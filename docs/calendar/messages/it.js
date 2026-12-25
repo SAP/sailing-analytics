@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: 'Abbondanza per lato (mm)',
+  bleedHelp: '0 indica nessuna abbondanza. Le foto si estendono fino ai bordi del PDF; la linea di taglio tratteggiata appare solo nell’anteprima.',
+  printSize: 'PDF: {width} × {height} mm · Formato finito: {trimWidth} × {trimHeight} mm',
   licenses: 'Licenze di terze parti',
   title: 'Studio calendario', eyebrow: 'La vela ama la fotografia', heading: 'Il tuo anno. La tua vela.',
   intro: 'Tredici fotografie dalle gallerie degli eventi. Crea il tuo calendario.',

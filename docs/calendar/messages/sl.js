@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: 'Dodatek za porezavo na rob (mm)',
+  bleedHelp: '0 pomeni brez dodatka za porezavo. Fotografije segajo do robov PDF-ja; črtkana črta reza je vidna samo v predogledu.',
+  printSize: 'PDF: {width} × {height} mm · Končna velikost: {trimWidth} × {trimHeight} mm',
   licenses: 'Licence tretjih oseb',
   title: 'Studio za koledarje', eyebrow: 'Jadranje ljubi fotografijo', heading: 'Vaše leto. Vaše jadranje.',
   intro: 'Trinajst fotografij iz galerij dogodkov. Ustvarite svoj koledar.',

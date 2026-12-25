@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: 'Fond perdu par bord (mm)',
+  bleedHelp: '0 signifie sans fond perdu. Les photos vont jusqu’aux bords du PDF ; le trait de coupe en pointillés apparaît uniquement dans l’aperçu.',
+  printSize: 'PDF : {width} × {height} mm · Format fini : {trimWidth} × {trimHeight} mm',
   licenses: 'Licences tierces',
   title: 'Atelier calendrier', eyebrow: 'La voile aime la photographie', heading: 'Votre année. Votre passion de la voile.',
   intro: 'Treize photos issues des galeries des événements. Créez votre calendrier.',

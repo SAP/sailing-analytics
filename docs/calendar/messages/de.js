@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: 'Beschnittzugabe je Rand (mm)',
+  bleedHelp: '0 bedeutet keine Beschnittzugabe. Fotos reichen bis zum PDF-Rand; die gestrichelte Schnittlinie erscheint nur in der Vorschau.',
+  printSize: 'PDF: {width} × {height} mm · Endformat: {trimWidth} × {trimHeight} mm',
   licenses: 'Drittanbieter-Lizenzen',
   title: 'Kalenderstudio', eyebrow: 'Segeln liebt Fotografie', heading: 'Dein Jahr. Dein Segeln.',
   intro: 'Dreizehn Fotos aus den Bildergalerien der Veranstaltungen. Gestalte deinen Kalender.',
