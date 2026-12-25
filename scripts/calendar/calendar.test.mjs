@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInThisContext } from 'node:vm';
 import { prepareDocument } from '../../docs/calendar/pdf.js';
-import { LAYOUT, scene, monthDays, cropBox, wrapLabel } from '../../docs/calendar/layout.js';
+import { LAYOUT, scene, monthDays, cropBox, printSize, wrapLabel } from '../../docs/calendar/layout.js';
 import { wordBreaks } from '../../docs/calendar/hyphenation.js';
 import { LOCALES, MONTHS, supportedLocale } from '../../docs/calendar/locales.js';
 import { preferredLocale, setLocale, t } from '../../docs/calendar/i18n.js';
 import { buildCandidates, photoClasses, sourceURL, eventURL, configureTransport, loadGalleries } from '../../docs/calendar/sources.js';
-import { Selection, allowed, validateManifest, portablePhoto } from '../../docs/calendar/selection.js';
+import { Selection, acceptable, allowed, validateManifest, portablePhoto } from '../../docs/calendar/selection.js';
 // Exercise the exact browser bundles, including their resolved embedded modules.
 for (const file of ['pdf-lib.min.js', 'fontkit.min.js']) runInThisContext(await readFile(new URL(`../../docs/calendar/vendor/${file}`, import.meta.url), 'utf8'));
 const { PDFLib, fontkit } = globalThis;
@@ -60,6 +60,23 @@ test('crop focus always stays inside the original photograph', () => {
     assert.ok(crop.x >= 0 && crop.y >= 0 && crop.x + crop.width <= 4000 && crop.y + crop.height <= 2400);
   }
   assert.throws(() => cropBox(100, 100, 1, [NaN, 2]));
+});
+
+test('bleed expands every standard format without scaling furniture and counts towards source resolution', () => {
+  for (const [page_mm, expected] of [[[297, 210], [303, 216]], [[420, 297], [426, 303]], [[594, 420], [600, 426]]]) {
+    const trim = { ...settings, page_mm }, print = { ...trim, bleed_mm: 3 };
+    assert.deepEqual(printSize(trim), page_mm, 'Older selections default to zero bleed.');
+    assert.deepEqual(printSize(print), expected);
+    assert.deepEqual(scene(photo(0), 1, print, fonts), scene(photo(0), 1, trim, fonts), 'Furniture stays at its trim-relative size and position.');
+    for (const focus of [[0, 0], [0.2, 0.8], [1, 1]]) {
+      const crop = cropBox(3000, 2200, expected[0] / expected[1], focus);
+      assert.ok(Math.abs(crop.width / crop.height - expected[0] / expected[1]) < 0.00001);
+      assert.ok(crop.x >= 0 && crop.y >= 0 && crop.x + crop.width <= 3000 && crop.y + crop.height <= 2200);
+    }
+  }
+  const small = { ...photo(0), width: 1188, height: 840 }, trim = { ...settings, page_mm: [297, 210], min_dpi: 100 };
+  assert.equal(acceptable(small, trim), true);
+  assert.equal(acceptable(small, { ...trim, bleed_mm: 3 }), false, 'Minimum resolution includes the extra printed area.');
 });
 
 test('QR labels use measured syllable boundaries, preserve punctuation and reserve ellipsis width', () => {
@@ -234,6 +251,14 @@ test('saved selections round-trip crops and reject executable URLs and malformed
   const saved = { ...settings, photos: photos.map(portablePhoto) };
   assert.equal(saved.photos[0].preview_url, undefined);
   assert.deepEqual(validateManifest(saved).photos[0].crop_focus, [0.2, 0.8]);
+  assert.equal(validateManifest(saved).settings.bleed_mm, 0);
+  for (const bleed_mm of [0, 2, 3, 5, 10, 2.5]) {
+    const restored = validateManifest({ ...saved, bleed_mm });
+    assert.equal(restored.settings.bleed_mm, bleed_mm);
+    assert.deepEqual(restored.settings.page_mm, settings.page_mm);
+    assert.deepEqual(restored.photos[0].crop_focus, [0.2, 0.8]);
+  }
+  for (const bleed_mm of [-1, 10.1, '3', NaN, Infinity]) assert.throws(() => validateManifest({ ...saved, bleed_mm }));
   assert.throws(() => validateManifest({ ...saved, year: 1 }));
   assert.throws(() => validateManifest({ ...saved, photos: [{ ...saved.photos[0], url: 'javascript:alert(1)' }, ...saved.photos.slice(1)] }));
 });

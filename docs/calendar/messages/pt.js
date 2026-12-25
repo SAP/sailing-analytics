@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: 'Sangria por margem (mm)',
+  bleedHelp: 'Use 0 para não adicionar sangria. As fotos estendem-se até às margens do PDF; a linha de corte tracejada aparece apenas na pré-visualização.',
+  printSize: 'PDF: {width} × {height} mm · Formato final: {trimWidth} × {trimHeight} mm',
   licenses: 'Licenças de terceiros',
   title: 'Estúdio de calendários', eyebrow: 'A vela adora fotografia', heading: 'Seu ano. Sua paixão pela vela.',
   intro: 'Treze fotografias das galerias de eventos. Crie seu calendário.',

@@ -32,7 +32,11 @@
         <label><span data-i18n="minDpi">Minimum source dpi</span><input id="min-dpi" type="number" min="20" max="600" step="1" value="80" required></label>
         <label><span data-i18n="maxTP52">Maximum TP52 photos</span><input id="max-tp52" type="number" min="0" max="13" value="1" required></label>
         <label><span data-i18n="maxDpi">PDF resolution cap</span><select id="max-dpi"><option value="150" data-i18n="dpi150">150 dpi · smaller file</option><option value="200">200 dpi</option><option value="300" selected data-i18n="dpi300">300 dpi · print</option></select></label>
+        <label><span data-i18n="bleed">Bleed per edge (mm)</span><input id="bleed" type="number" min="0" max="10" step="any" value="0" aria-describedby="bleed-help print-size" required></label>
         <p data-i18n="selectionRules">One photograph per event, up to three per source year and two per event series. Class and environment diversity guide the selection. Resolution limits apply to newly selected photographs.</p>
+        <div class="print-info"><output id="print-size" for="size bleed" aria-live="polite"></output>
+          <p id="bleed-help" data-i18n="bleedHelp">Use 0 for no bleed. Photographs extend to the PDF edges; the dashed trim line is preview-only.</p>
+        </div>
       </div></details>
       <button id="new-selection" type="submit" data-i18n="newSelection">New selection</button>
       <button id="shuffle" type="button" data-i18n="shuffle" data-i18n-title="shuffleHint" title="Choose a new random seed and selection">Surprise me ↻</button>

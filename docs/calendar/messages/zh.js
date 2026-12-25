@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: '每边出血（毫米）',
+  bleedHelp: '0 表示无出血。照片延伸至 PDF 边缘；裁切虚线仅在预览中显示。',
+  printSize: 'PDF：{width} × {height} 毫米 · 裁切后尺寸：{trimWidth} × {trimHeight} 毫米',
   licenses: '第三方许可证',
   title: '日历工作室', eyebrow: '帆船与摄影的相遇', heading: '你的一年。你的帆船时光。',
   intro: '从赛事图库中精选十三张照片，打造专属日历。',

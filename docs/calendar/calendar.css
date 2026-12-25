@@ -17,6 +17,8 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color:
 input, select, button { font: inherit; }
 .settings input, select { padding: 8px; border: 1px solid #bccdd8; border-radius: 4px; color: #17354a; background: white; font-size: 14px; }
 .settings input[type=number] { width: 105px; }
+.print-info { flex-basis: 100%; order: 2; color: #486476; font-size: 12px; line-height: 1.5; }
+.print-info p { margin: 4px 0 0; }
 .advanced { font-size: 13px; flex-basis: 100%; order: 1; }
 summary { cursor: pointer; }
 .advanced > div { display: flex; flex-wrap: wrap; gap: 16px; padding: 14px 0 4px; align-items: end; }
@@ -41,6 +43,7 @@ button:disabled { opacity: .5; cursor: wait; }
 .photo, .furniture { position: absolute; inset: 0; width: 100%; height: 100%; }
 .photo { object-fit: cover; }
 .furniture { font-family: Calendar, sans-serif; pointer-events: none; }
+.trim-guide { fill: none; stroke: white; stroke-width: 1; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 1px black); }
 .hint { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity .15s; background: #001a3044; color: white; font-size: 14px; }
 .hint > span { background: #102e43e8; padding: 10px 14px; border-radius: 5px; }
 .page:hover .hint, .page:focus-visible .hint, .page[aria-busy=true] .hint { opacity: 1; }

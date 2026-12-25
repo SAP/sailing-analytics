@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: 'Beskæringstillæg pr. kant (mm)',
+  bleedHelp: '0 betyder intet beskæringstillæg. Fotos går helt til PDF-filens kanter; den stiplede skærelinje vises kun i forhåndsvisningen.',
+  printSize: 'PDF: {width} × {height} mm · Færdigt format: {trimWidth} × {trimHeight} mm',
   licenses: 'Tredjepartslicenser',
   title: 'Kalenderstudie', eyebrow: 'Sejlsport elsker fotografi', heading: 'Dit år. Din sejlsport.',
   intro: 'Tretten fotografier fra stævnernes billedgallerier. Skab din egen kalender.',

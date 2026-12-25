@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
+  bleed: 'Spadávka na každém okraji (mm)',
+  bleedHelp: '0 znamená bez spadávky. Fotografie sahají až k okrajům PDF; přerušovaná čára ořezu se zobrazuje pouze v náhledu.',
+  printSize: 'PDF: {width} × {height} mm · Čistý formát: {trimWidth} × {trimHeight} mm',
   licenses: 'Licence třetích stran',
   title: 'Kalendářové studio', eyebrow: 'Jachting miluje fotografii', heading: 'Váš rok. Váš jachting.',
   intro: 'Třináct fotografií z galerií závodů. Vytvořte si vlastní kalendář.',

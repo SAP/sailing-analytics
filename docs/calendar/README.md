@@ -25,19 +25,66 @@ Use `--direct` to exercise the production request path. Allow
 `http://127.0.0.1:8765` on the API/image hosts first. A generic static HTTP server
 also works once CORS is configured; the development-config request may return 404.
 
+### Portable local copy
+
+Create a ZIP containing the documentation site, all calendar assets/notices and
+a Python-only launcher:
+
+```sh
+python3 scripts/calendar/package-local.py /path/to/sap-sailing-calendar-local.zip
+```
+
+Extract it, then run `python3 start-calendar.py` (Windows: `py -3 start-calendar.py`)
+from the extracted folder and open **http://127.0.0.1:8765/calendar/**. Python 3.11+
+and internet access are required; no repository checkout, Node installation or
+additional Python packages are needed. Use `--port 8766` if 8765 is occupied.
+
+In production, use **Save selection**, then **Load selection** locally to open that
+JSON file. Choices, crops and settings are portable; browser drafts belong to
+their respective origins and do not transfer automatically. The local relay
+loads live production APIs/images without requiring localhost CORS configuration.
+You can also share a saved selection JSON with other people: **Load selection**
+restores the same photographs, order, crops and calendar settings in their studio.
+They need internet access to the original image hosts. New print settings such
+as bleed require a studio version that supports them.
+
 ## Using the studio
 
 * Opening it discovers environments and galleries live, then selects 13 photos.
 * Click different photographs to replace them concurrently. Other photos/crops
   remain editable; save, export, undo and reordering wait for replacements.
 * Adjust crops with the sliders, undo replacements, and move photos with arrows.
-* Choose year, month-name language, A4/A3/A2 landscape, panel opacity,
+* Choose year, month-name language, A4/A3/A2 landscape, bleed per edge, panel opacity,
   selection seed, source-resolution threshold and maximum TP52 photos.
 * Download the PDF or a portable JSON selection. Load selections from this studio
   or the Python prototype. An automatically saved browser draft can be restored.
 * Refresh live galleries to pick up new events/images without changing your choices.
 * **New selection** applies the specified seed reproducibly; **Surprise me**
   creates a fresh random seed. Use Surprise me for a different calendar.
+
+### Bleed for print services
+
+**Paper** is the finished size after trimming. Under **Selection & print settings**,
+**Bleed per edge (mm)** adds
+0–10 mm on every edge, independently of paper size; the default is 0. The studio
+displays the resulting PDF dimensions. With 3 mm per edge:
+
+| Paper | Finished trim size | PDF including bleed |
+| --- | --- | --- |
+| A4 landscape | 297 × 210 mm | 303 × 216 mm |
+| A3 landscape | 420 × 297 mm | **426 × 303 mm** |
+| A2 landscape | 594 × 420 mm | 600 × 426 mm |
+
+Use the bleed specified for the printer's particular product: 3 mm is common,
+but there is no universal amount. The photograph fills the entire enlarged page;
+text, panels, logos and QR codes retain their size and position relative to the
+finished sheet. Review the crop after changing bleed. The dashed trim guide is
+shown only in the preview, never printed. No crop marks are added.
+
+PDF `MediaBox` and `BleedBox` describe the full page; `TrimBox` describes the
+finished sheet, inset by the selected bleed. Photo-resolution checks and the
+export resolution cap include the bleed area. Saved selections/drafts preserve
+`bleed_mm` separately from the finished `page_mm`; older files default to no bleed.
 
 ### Languages
 
