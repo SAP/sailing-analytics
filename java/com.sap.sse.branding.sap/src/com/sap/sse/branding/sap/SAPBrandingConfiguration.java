@@ -109,7 +109,7 @@ public class SAPBrandingConfiguration implements BrandingConfiguration {
 
     @Override
     public String getFooterCopyright() {
-        return "\u00A9 2011-2026 SAP Sailing Analytics";
+        return "\u00A9 2011-2027 SAP Sailing Analytics";
     }
 
     @Override
